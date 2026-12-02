@@ -2611,9 +2611,6 @@
   .viz-panel { display: flex; flex-direction: column; gap: 20px; }
   .viz-field { display: flex; flex-direction: column; gap: 8px; font-size: 13px; font-weight: 600; color: var(--fog); }
   .viz-field input[type="file"] { color: var(--fog); font-size: 14px; }
-  .viz-colors { display: flex; gap: 10px; }
-  .viz-color { width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; }
-  .viz-color[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--void), 0 0 0 4px var(--paper); }
   .viz-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
   .viz-note { font-size: 14px; line-height: 1.5; color: var(--fog); }
   @media (max-width: 760px) { .viz { grid-template-columns: minmax(0, 1fr); } .viz-stage { max-width: 260px; } }
@@ -5907,69 +5904,117 @@ function AppTour({ step, onStep, onClose }) {
   );
 }
 
-// ── Visualizer (Beta): a planet with the sound floating around it, drawn and recorded in the browser ──
-const VIZ_COLORS = { Blue: "10,132,255", Mint: "52,199,89", Coral: "255,69,58" };
+// ── Visualizer (Beta): a monochrome stipple planet with the sound around it, drawn and recorded in the browser ──
+const VIZ_DOTS = (() => {
+  // Evenly spread points on a sphere (Fibonacci spiral)
+  const pts = [];
+  const n = 1400;
+  const golden = Math.PI * (3 - Math.sqrt(5));
+  for (let i = 0; i < n; i++) {
+    const y = 1 - (i / (n - 1)) * 2;
+    const r = Math.sqrt(1 - y * y);
+    const t = golden * i;
+    pts.push({ x: Math.cos(t) * r, y, z: Math.sin(t) * r, j: Math.random() });
+  }
+  return pts;
+})();
+const VIZ_LIGHT = [-0.55, -0.6, 0.58]; // key light from the upper left
+const VIZ_MONO = "'JetBrains Mono', 'SF Mono', Menlo, monospace";
 
-function drawVisualizer(g, data, angle, title, rgb) {
+function vizClock(sec, withCentis) {
+  const pad = v => String(v).padStart(2, "0");
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  const cs = Math.floor((sec % 1) * 100);
+  return `${pad(m)}:${pad(s)}` + (withCentis ? `.${pad(cs)}` : "");
+}
+
+function drawVisualizer(g, st) {
   const W = 1080, H = 1920;
-  g.fillStyle = "#08090a";
-  g.fillRect(0, 0, W, H);
-  const cx = W / 2, cy = H * 0.42, R = 260;
 
-  const glow = g.createRadialGradient(cx, cy, R * 0.9, cx, cy, R * 2.4);
-  glow.addColorStop(0, `rgba(${rgb},0.45)`);
-  glow.addColorStop(1, `rgba(${rgb},0)`);
-  g.fillStyle = glow;
+  // Charcoal backdrop, brighter at the centre-top and darker toward the edges
+  const bg = g.createRadialGradient(W / 2, H * 0.4, 0, W / 2, H * 0.4, H * 0.75);
+  bg.addColorStop(0, "#3A3A3C");
+  bg.addColorStop(0.45, "#1C1C1E");
+  bg.addColorStop(1, "#0A0A0A");
+  g.fillStyle = bg;
   g.fillRect(0, 0, W, H);
 
-  // The planet: a shaded sphere with bands that drift as it turns
+  // Film grain
+  g.fillStyle = "rgba(255,255,255,0.05)";
+  for (let i = 0; i < 1200; i++) g.fillRect(Math.random() * W, Math.random() * H, 2, 2);
+
+  // The planet: stipple dots lit from the upper left, turning slowly and swelling with the sound
+  const cx = W / 2, cy = H * 0.56, R = 300 * (1 + st.level * 0.06);
+  const cos = Math.cos(st.angle), sin = Math.sin(st.angle);
+  const ct = Math.cos(0.35), sn = Math.sin(0.35); // seen from slightly above
+  for (const p of VIZ_DOTS) {
+    const x = p.x * cos + p.z * sin;
+    const zr = -p.x * sin + p.z * cos;
+    const y = p.y * ct - zr * sn;
+    const z = p.y * sn + zr * ct;
+    if (z < -0.05) continue; // back side is hidden
+    const lit = Math.max(0, x * VIZ_LIGHT[0] + y * VIZ_LIGHT[1] + z * VIZ_LIGHT[2]);
+    const size = 1.5 + lit * 3 + p.j * 0.8;
+    g.fillStyle = lit > 0.75 ? "#FFFFFF" : `rgba(229,229,234,${(0.05 + lit * 0.9) * (0.6 + st.level * 0.4)})`;
+    g.fillRect(cx + x * R - size / 2, cy + y * R - size / 2, size, size);
+  }
+
+  // The orbit: a tilted dashed ellipse with blocks that follow the spectrum
   g.save();
+  g.translate(cx, cy);
+  g.rotate(-0.28);
+  const rx = R * 1.75, ry = R * 0.55;
+  g.strokeStyle = "rgba(142,142,147,0.7)";
+  g.lineWidth = 2;
+  g.setLineDash([18, 12]);
   g.beginPath();
-  g.arc(cx, cy, R, 0, Math.PI * 2);
-  g.clip();
-  const shade = g.createRadialGradient(cx - R * 0.35, cy - R * 0.35, R * 0.1, cx, cy, R);
-  shade.addColorStop(0, "#2b3a55");
-  shade.addColorStop(1, "#05060a");
-  g.fillStyle = shade;
-  g.fillRect(cx - R, cy - R, R * 2, R * 2);
-  g.strokeStyle = `rgba(${rgb},0.35)`;
-  g.lineWidth = 7;
-  for (let i = -6; i <= 6; i++) {
-    const offset = Math.sin(angle + i * 0.5) * R * 0.2;
-    g.beginPath();
-    g.ellipse(cx + offset, cy + (i * R) / 6, R * 1.2, 9, 0, 0, Math.PI * 2);
-    g.stroke();
+  g.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+  g.stroke();
+  g.setLineDash([]);
+  const N = 32;
+  for (let i = 0; i < N; i++) {
+    const v = (st.bins[i * 2] || 0) / 255;
+    const a = (i / N) * Math.PI * 2 + st.angle * 0.3;
+    const ex = Math.cos(a) * rx, ey = Math.sin(a) * ry;
+    const len = 6 + v * 40;
+    g.fillStyle = v > 0.6 ? "#FFFFFF" : `rgba(229,229,234,${0.25 + v * 0.6})`;
+    g.fillRect(ex - len / 2, ey - 4, len, 8);
   }
   g.restore();
 
-  // The sound: 64 bars around the planet, each one moving with its frequency
-  g.lineCap = "round";
-  for (let i = 0; i < 64; i++) {
-    const v = data[i * 2] / 255;
-    const a = (i / 64) * Math.PI * 2 + angle * 0.5;
-    const r1 = R * 1.22;
-    const r2 = r1 + 20 + v * 240;
-    g.strokeStyle = `rgba(${rgb},${0.35 + v * 0.65})`;
-    g.lineWidth = 9;
-    g.beginPath();
-    g.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
-    g.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2);
-    g.stroke();
-  }
+  // Top: title and producer credit on the left, length on the right
+  g.textAlign = "left";
+  g.fillStyle = "#FFFFFF";
+  g.font = "700 64px Inter, sans-serif";
+  g.letterSpacing = "4px";
+  g.fillText((st.title || "UNTITLED").toUpperCase(), 80, 130);
+  g.letterSpacing = "0px";
+  g.fillStyle = "#8E8E93";
+  g.font = `500 36px ${VIZ_MONO}`;
+  g.fillText(st.credit ? `PROD. ${st.credit}`.toUpperCase() : "", 80, 185);
+  g.textAlign = "right";
+  g.fillStyle = "#E5E5EA";
+  g.fillText(st.total ? vizClock(st.total, false) : "", W - 80, 130);
 
-  g.textAlign = "center";
-  g.fillStyle = "#ffffff";
-  g.font = "600 72px Inter, sans-serif";
-  g.fillText(title || "Your track", cx, H * 0.8);
-  g.fillStyle = "#8a8f98";
-  g.font = "400 40px Inter, sans-serif";
-  g.fillText("made with CreditCrate", cx, H * 0.85);
+  // Bottom: timestamp, progress and level
+  g.textAlign = "left";
+  g.font = `500 40px ${VIZ_MONO}`;
+  g.fillText(vizClock(st.now, true), 80, H - 130);
+  const barX = 330, barW = 430, barY = H - 146;
+  g.fillStyle = "rgba(142,142,147,0.35)";
+  g.fillRect(barX, barY, barW, 6);
+  g.fillStyle = "#FFFFFF";
+  g.fillRect(barX, barY, st.total ? barW * Math.min(1, st.now / st.total) : 0, 6);
+  g.textAlign = "right";
+  g.fillStyle = "#E5E5EA";
+  g.fillText(st.db === null ? "-- dB" : `${st.db.toFixed(1)} dB`, W - 80, H - 130);
 }
 
 function VisualizerTool() {
   const [file, setFile] = useState(null);
   const [title, setTitle] = useState("");
-  const [color, setColor] = useState("Blue");
+  const [credit, setCredit] = useState("");
   const [playing, setPlaying] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [download, setDownload] = useState(null);
@@ -5978,7 +6023,7 @@ function VisualizerTool() {
   const audioRef = useRef(null);
   const graphRef = useRef(null); // { ctx, analyser } for the current track
   const live = useRef({});
-  live.current = { title, rgb: VIZ_COLORS[color] };
+  live.current = { title, credit };
 
   // A new track gets a fresh audio element and clears any old export
   useEffect(() => {
@@ -5994,18 +6039,38 @@ function VisualizerTool() {
     return () => { audio.pause(); URL.revokeObjectURL(audio.src); };
   }, [file]);
 
-  // Draws the planet every frame; the bars follow the sound when it plays
+  // Draws every frame; the dots and blocks follow the sound when it plays
   useEffect(() => {
     const g = canvasRef.current.getContext("2d");
-    const data = new Uint8Array(128);
+    const bins = new Uint8Array(128);
+    const wave = new Float32Array(256);
     let angle = 0;
     let frame = 0;
     const tick = () => {
       frame = requestAnimationFrame(tick);
-      if (graphRef.current) graphRef.current.analyser.getByteFrequencyData(data);
-      else data.fill(0);
-      angle += 0.005;
-      drawVisualizer(g, data, angle, live.current.title, live.current.rgb);
+      let level = 0;
+      if (graphRef.current) {
+        const analyser = graphRef.current.analyser;
+        analyser.getByteFrequencyData(bins);
+        analyser.getFloatTimeDomainData(wave);
+        let sum = 0;
+        for (const v of wave) sum += v * v;
+        level = Math.sqrt(sum / wave.length);
+      } else {
+        bins.fill(0);
+      }
+      angle += 0.006 + level * 0.02;
+      const a = audioRef.current;
+      drawVisualizer(g, {
+        angle,
+        level,
+        bins,
+        title: live.current.title,
+        credit: live.current.credit,
+        now: a ? a.currentTime : 0,
+        total: a && isFinite(a.duration) ? a.duration : 0,
+        db: level > 0.0001 ? 20 * Math.log10(level) : null,
+      });
     };
     tick();
     return () => cancelAnimationFrame(frame);
@@ -6036,7 +6101,7 @@ function VisualizerTool() {
     audio.play().then(() => setPlaying(true)).catch(() => setStatus("This browser would not play the file."));
   }
 
-  // Plays the track once from the start while recording the planet and the sound
+  // Plays the track once from the start while recording the picture and the sound
   function exportVideo() {
     const audio = audioRef.current;
     if (!audio) return;
@@ -6088,22 +6153,10 @@ function VisualizerTool() {
           Title
           <input type="text" value={title} maxLength={40} placeholder="Your track name" onChange={e => setTitle(e.target.value)} />
         </label>
-        <div className="viz-field">
-          <span>Colour</span>
-          <div className="viz-colors">
-            {Object.keys(VIZ_COLORS).map(name => (
-              <button
-                key={name}
-                type="button"
-                className="viz-color"
-                aria-label={name}
-                aria-pressed={color === name}
-                style={{ background: `rgb(${VIZ_COLORS[name]})` }}
-                onClick={() => setColor(name)}
-              />
-            ))}
-          </div>
-        </div>
+        <label className="viz-field">
+          Producer credit
+          <input type="text" value={credit} maxLength={40} placeholder="Your name" onChange={e => setCredit(e.target.value)} />
+        </label>
         <div className="viz-actions">
           <button type="button" className="back-btn" disabled={!file || exporting} onClick={togglePlay}>
             {playing ? "Pause" : "Play"}
