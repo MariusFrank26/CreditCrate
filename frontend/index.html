@@ -6117,7 +6117,7 @@ function vizGrain() {
 
 function drawVisualizer(g, st) {
   const W = 1080, H = 1920, P = st.pal, t = st.angle;
-  const cx = W / 2, cy = H * 0.5, R = 290 * st.opts.size * (1 + st.level * 0.03 * st.opts.shake + st.kick * 0.06 * st.opts.shake);
+  const cx = W / 2, cy = H * 0.5, R = 290 * st.opts.size * (1 + st.level * 0.03 * st.opts.shake + st.bass * 0.04 * st.opts.shake + st.kick * 0.09 * st.opts.shake);
 
   // Backdrop: vignette, drifting colour haze, film grain
   const bg = g.createRadialGradient(W / 2, H * 0.4, 0, W / 2, H * 0.4, H * 0.75);
@@ -6263,7 +6263,7 @@ function VisualizerTool() {
     const spec = new Float32Array(64); // 64 bands, each a smoothed level
     let level = 0;
     let angle = 0;
-    let avgLevel = 0, drift = 0, bassAvg = 0, kick = 0;
+    let avgLevel = 0, drift = 0, bassFast = 0, bassSlow = 0, kick = 0;
     let frame = 0;
     const tick = () => {
       frame = requestAnimationFrame(tick);
@@ -6286,11 +6286,10 @@ function VisualizerTool() {
         spec[k] += (to - spec[k]) * (to > spec[k] ? 0.5 : 0.1); // rise fast, fall slowly
       }
       // Bass hits kick the scene; the colour drifts toward the next palette when the track is louder than its average
-      let bass = 0;
-      for (let k = 0; k < 6; k++) bass += spec[k];
-      bass /= 6;
-      bassAvg += (bass - bassAvg) * 0.05;
-      kick = Math.min(Math.max(kick * 0.88, (bass - bassAvg) * 3), 1);
+      const bassNow = (bins[0] + bins[1] + bins[2]) / (3 * 255);
+      bassFast += (bassNow - bassFast) * 0.6;
+      bassSlow += (bassNow - bassSlow) * 0.03;
+      kick = Math.min(Math.max(kick * 0.85, (bassFast - bassSlow) * 4), 1);
       avgLevel += (level - avgLevel) * 0.004;
       drift += (Math.min(Math.max(0.5 + (level - avgLevel) * 8, 0), 1) - drift) * 0.02;
       const names = Object.keys(VIZ_PALETTES);
@@ -6311,6 +6310,7 @@ function VisualizerTool() {
         scene: live.current.scene,
         pal,
         kick,
+        bass: bassFast,
         title: live.current.title,
         credit: live.current.credit,
         now: a ? a.currentTime : 0,
@@ -6327,6 +6327,7 @@ function VisualizerTool() {
       const ctx = new (window.AudioContext || window.webkitAudioContext)();
       const analyser = ctx.createAnalyser();
       analyser.fftSize = 256;
+      analyser.smoothingTimeConstant = 0.4;
       ctx.createMediaElementSource(audioRef.current).connect(analyser);
       analyser.connect(ctx.destination);
       graphRef.current = { ctx, analyser };
