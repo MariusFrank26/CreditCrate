@@ -1,0 +1,112 @@
+/* ── One design for the whole site: the iOS look of the Contacts app ─────────────────────
+   Loaded last on every page, so it sets the look everywhere: one font, one set of
+   buttons, one tile style, one title size, one label style. */
+
+:root {
+  --sans: 'Inter', -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  --mono: var(--sans); /* one font everywhere; numbers use tabular figures instead */
+  --ios-blue: #0a84ff;
+  --ios-red: #ff453a;
+  --ios-surface: var(--obsidian); /* grouped cells and tiles */
+  --ios-r: 14px;
+  --ios-r-sm: 10px;
+  --ios-sep: rgba(255, 255, 255, .08);
+  --ios-fill: rgba(255, 255, 255, .07);
+}
+
+html, body { font-family: var(--sans); -webkit-font-smoothing: antialiased; }
+
+/* Numbers line up in columns */
+.metric-value, .kpi-value, .ov-big, .ov-bar-value, .ov-list-time, .send-count, .quota-count,
+.funnel-num, .ring-text, .tile-value, .stat-value, .people-count, .detail-count {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Labels: sentence case, grey and semibold, like iOS section headers */
+.label, .eyebrow, .tool-eyebrow, .metric-label, .side-label, .kpi .label, .kicker, .pk-kicker,
+.cmp-section-title, .quota-label, .ios-letter, .dash-date, .ring-label, .ring-detail,
+.people-remove, .app-window-name, .funnel-label, .stat-label, .ov-title {
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--fog);
+}
+.metric-label, .kpi .label { color: var(--fog); }
+
+/* Titles: one size for every screen */
+.tool-title, .ios-title, .dash-greeting, .features-title, .faq-title, .roadmap-title-page {
+  font-family: var(--sans);
+  font-size: 34px;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  color: var(--paper);
+  background: none;
+  -webkit-background-clip: border-box;
+  background-clip: border-box;
+}
+
+/* Buttons: primary is a blue pill, everything else is a grey pill, destructive is red */
+.search-btn, .button.primary, button.primary, .btn-primary, .ios-primary {
+  height: 44px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ios-blue);
+  color: #fff;
+  font-family: var(--sans);
+  font-size: 15px;
+  font-weight: 600;
+}
+.back-btn, .button, .btn, .ghost, .app-bar-pill, .ios-action-quiet, .chip, .ios-chip, .people-filters button, .cycle button {
+  border: 0;
+  border-radius: 999px;
+  background: var(--ios-fill);
+  color: var(--paper);
+  font-family: var(--sans);
+  font-size: 15px;
+  font-weight: 500;
+  padding: 9px 18px;
+}
+.back-btn:hover:not(:disabled), .button:hover, .btn:hover, .ghost:hover, .app-bar-pill:hover, .ios-action-quiet:hover {
+  background: rgba(255, 255, 255, .13);
+  color: var(--paper);
+}
+.confirm-danger, .people-remove, .cmp-menu-item.is-danger, .ios-action-quiet.is-danger, .danger {
+  background: var(--ios-red);
+  color: #fff;
+  border: 0;
+}
+.people-remove, .cmp-menu-item.is-danger, .ios-action-quiet.is-danger { background: transparent; color: var(--ios-red); }
+.people-remove { padding: 3px 10px; font-size: 12px; }
+button:disabled, .button:disabled, .search-btn:disabled { opacity: .4; cursor: default; }
+
+/* Tiles and cells: the same grouped surface everywhere, no coloured edges, no outlines */
+.tool-card, .stat-tile, .metric, .kpi, .ov-card, .cmp-panel, .cmp-list, .cmp-side, .campaign-stats,
+.card, .pk-card, .roadmap-card, .quota, .funnel, .link-bars, .ring-card, .past-table-wrap, .ios-group,
+.app-window, .deal-card, .dm-card, .demo-card {
+  background: var(--ios-surface);
+  border: 0;
+  border-radius: var(--ios-r);
+  box-shadow: none;
+}
+.metric::before, .stat-tile::before, .kpi::before, .card::before, .ov-card::before { display: none; }
+.card, .tool-card, .ov-card, .metric, .stat-tile { border: 0; }
+
+/* Fields: filled, rounded, blue focus ring */
+input[type="text"], input[type="email"], input[type="password"], input[type="url"], input[type="search"],
+input[type="number"], input:not([type]), textarea, select, .ios-search, .search {
+  background: var(--ios-fill);
+  border: 0;
+  border-radius: var(--ios-r-sm);
+  color: var(--paper);
+  font-family: var(--sans);
+  font-size: 16px;
+}
+input:focus, textarea:focus, select:focus {
+  outline: 2px solid var(--ios-blue);
+  outline-offset: 0;
+  border-color: transparent;
+}
