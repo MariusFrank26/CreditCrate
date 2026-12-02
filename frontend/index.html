@@ -2497,16 +2497,17 @@
   @media (prefers-reduced-motion: reduce) { .tour-spot, .tour-card { transition: none; animation: none; } }
 
   /* ── APP, NOT WEBSITE: the signed-in app fills the browser window ── */
-  .app-bar { position: fixed; top: 0; left: 0; right: 0; border-bottom: 1px solid var(--ios-sep); }
+  .app-bar { position: fixed; top: 0; left: 0; right: 0; border: 0; box-shadow: none; }
   .page.signed-in { padding: 56px 0 0 232px; min-height: 100vh; }
   .page.signed-in > main { padding: 0; }
   .app-main { padding: 0; margin: 0; }
-  .shell-side { border-right: 1px solid var(--ios-sep); }
+  .shell-side { border: 0; }
   .shell-pane { min-height: calc(100vh - 56px); }
   .shell-pane .app-window { border: 0; border-radius: 0; box-shadow: none; background: transparent; }
   .shell-pane .app-window-body { padding: 32px 40px 48px; }
   .page.signed-in .site-footer { margin: 0 40px; }
   @media (max-width: 900px) {
+    .shell-side { border: 0; }
     .page.signed-in { padding: 56px 0 0 0; }
     .shell-pane .app-window-body { padding: 24px 18px 40px; }
     .page.signed-in .site-footer { margin: 0 18px; }
