@@ -637,6 +637,18 @@
   a.app-bar-brand, .brand-home { color: inherit; text-decoration: none; }
   .brand-home { display: contents; }
   .app-bar-admin { margin-left: 14px; color: var(--sunshine); }
+  .app-bar-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+  .app-bar-pill {
+    display: inline-flex; align-items: center; font: inherit; font-size: 14px; text-decoration: none;
+    padding: 7px 16px; border-radius: 999px; border: 0; cursor: pointer;
+    background: var(--ios-fill); color: var(--paper);
+  }
+  .app-bar-pill:hover { background: rgba(255, 255, 255, .13); }
+  .app-bar-status { display: inline-flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 12px; color: var(--fog); margin-right: 6px; white-space: nowrap; }
+  .app-bar-status .status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ash); }
+  .app-bar-status .status-dot.online { background: var(--mint); }
+  .app-bar-status .status-dot.offline { background: var(--salmon); }
+
   .page.signed-in { padding-left: 256px; }
   .page.signed-in .header-left { display: none; }
   .shell-side {
@@ -2365,6 +2377,65 @@
     .fade, .demo-album { transition: none; }
     .spinner { animation-duration: 2s; }
   }
+  /* ── ONE LOOK ACROSS THE APP ─────────────────────────────────────────
+     Every screen uses the same parts: iOS-style large titles, rounded grouped
+     surfaces, pill buttons, filled inputs, glass bars, and one blue accent. */
+  :root {
+    --ios-blue: #0a84ff;
+    --ios-r: 14px;
+    --ios-r-sm: 10px;
+    --ios-fill: rgba(255, 255, 255, .07);
+    --ios-sep: rgba(255, 255, 255, .08);
+    --ios-glass: rgba(22, 23, 24, .72);
+  }
+  .app-bar, .shell-side {
+    background: var(--ios-glass);
+    backdrop-filter: blur(24px) saturate(180%);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    box-shadow: none;
+  }
+  .app-bar { border-bottom: 1px solid var(--ios-sep); }
+  .app-bar-inner { height: 56px; padding: 0 24px; }
+  .shell-side { top: 56px; }
+  .shell-side { border-right: 1px solid var(--ios-sep); }
+  .app-bar-brand { font-size: 15px; font-weight: 600; }
+  .app-bar-link, .app-bar-admin { color: var(--ios-blue); font-size: 15px; }
+  .app-bar-link:hover, .app-bar-admin:hover { color: var(--paper); }
+  .side-label {
+    font-family: var(--sans); font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none;
+    color: var(--fog); margin: 22px 10px 6px;
+  }
+  .side-item { border-radius: var(--ios-r-sm); padding: 8px 10px; font-size: 15px; }
+  .side-item.is-active { background: rgba(10, 132, 255, .18); color: var(--paper); }
+  .side-icon { width: 28px; height: 28px; border-radius: 7px; font-size: 14px; }
+  .shell-pane .app-window { border-radius: var(--ios-r); }
+  .shell-pane .app-window-body { padding: 36px 40px 56px; }
+  .app-window .tool-eyebrow { display: none; }
+  .tool-title, .ios-title, .dash-title {
+    font-size: 34px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.1; color: var(--paper);
+  }
+  .tool-card, .stat-tile, .cmp-panel, .cmp-list, .cmp-side, .ios-group, .pk-card, .roadmap-card, .campaign-stats {
+    border-radius: var(--ios-r);
+  }
+  .search-btn {
+    height: 44px; border-radius: 999px; padding: 0 22px;
+    background: var(--ios-blue); color: #fff; font-size: 15px; font-weight: 600;
+  }
+  .search-btn:hover:not(:disabled) { filter: brightness(1.08); }
+  .back-btn {
+    border-radius: 999px; padding: 8px 16px; border: 0;
+    background: var(--ios-fill); color: var(--paper);
+  }
+  .back-btn:hover:not(:disabled) { background: rgba(255, 255, 255, .13); }
+  input[type="text"], input[type="email"], input[type="password"], input[type="url"], input[type="search"], textarea, select {
+    background: var(--ios-fill); border: 0; border-radius: var(--ios-r-sm);
+  }
+  input[type="text"]:focus, input[type="email"]:focus, input[type="password"]:focus, input[type="url"]:focus, textarea:focus, select:focus {
+    outline: 2px solid var(--ios-blue); outline-offset: 0; border-color: transparent;
+  }
+  .ios-search, .ios-search input { border-radius: var(--ios-r-sm); }
+  .ios-chip, .chip, .people-filters button { border-radius: 999px; }
+  .ios-group { background: var(--ios-surface, var(--obsidian)); }
 </style>
 </head>
 <body>
@@ -5384,6 +5455,14 @@ function AppSidebar({ section, onSelect }) {
   );
 }
 
+// Links such as index.html#Credits open that app. The sidebar keeps the address in step.
+const SECTION_NAMES = ["Home", ...SIDE_APPS.map(([name]) => name)];
+
+function sectionFromHash() {
+  const name = decodeURIComponent(window.location.hash.slice(1));
+  return SECTION_NAMES.includes(name) ? name : "Home";
+}
+
 // Shows only the app selected in the sidebar
 function ShellPane({ section, children }) {
   const app = Children.toArray(children).find(c => isValidElement(c) && c.props.name === section);
@@ -6023,7 +6102,7 @@ function App() {
   const [error, setError] = useState(null);
   const [roleFilter, setRoleFilter] = useState(ROLE_FILTERS.includes(initialRole) ? initialRole : "ALL");
   const [token, setToken] = useState(readToken);
-  const [section, setSection] = useState("Home");
+  const [section, setSection] = useState(sectionFromHash);
   const [apiStatus, setApiStatus] = useState("checking"); // checking | online | offline
   const [mailAccount, setMailAccount] = useState(null); // the connected Gmail, once signed in
   const [page, setPage] = useState(() => pageForHash(window.location.hash));
@@ -6239,13 +6318,26 @@ function App() {
             <img src="logo.svg" alt="" width="22" height="22" />
             CreditCrate
           </a>
-          <a className="app-bar-link" href="settings.html">Settings</a>
-          {isAdmin && <a className="app-bar-link app-bar-admin" href="admin.html">Admin</a>}
+          <div className="app-bar-right">
+            <a className="app-bar-pill" href="settings.html">Settings</a>
+            {isAdmin && <a className="app-bar-pill" href="admin.html">Admin</a>}
+            <span className="app-bar-status" role="status">
+              <span className={`status-dot ${apiStatus}`} aria-hidden="true"></span>
+              {apiStatus === "online" ? "Service online" : apiStatus === "offline" ? "Service offline" : "Checking service…"}
+            </span>
+            <button type="button" className="app-bar-pill" onClick={() => signOut()}>Sign out</button>
+          </div>
         </div>
       </div>
     )}
-    {token && !gated && <AppSidebar section={section} onSelect={setSection} />}
+    {token && !gated && (
+      <AppSidebar
+        section={section}
+        onSelect={name => { setSection(name); history.replaceState(null, "", `#${encodeURIComponent(name)}`); }}
+      />
+    )}
     <div className={token ? "page signed-in" : "page"}>
+      {!token && (
       <header>
         <div className="header-left">
           <h1 className="brand">
@@ -6276,6 +6368,7 @@ function App() {
           {token && <button type="button" className="back-btn" onClick={() => signOut()}>Sign out</button>}
         </div>
       </header>
+      )}
 
       <main id="main" className={token ? "app-main" : undefined}>
         {error && <div className="error-msg" role="alert">⚠ {error}</div>}

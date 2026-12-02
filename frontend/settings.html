@@ -108,18 +108,54 @@
     .card { padding: 22px 20px 20px 24px; }
   }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+  /* ── shared look: the same bar, sidebar, buttons and fields as the main app ── */
+  :root { --ios-blue: #0a84ff; --ios-r: 14px; --ios-r-sm: 10px; --ios-fill: rgba(255,255,255,.07); --ios-sep: rgba(255,255,255,.08); --ios-glass: rgba(22,23,24,.72); }
+  .app-bar, .shell-side { background: var(--ios-glass); backdrop-filter: blur(24px) saturate(180%); -webkit-backdrop-filter: blur(24px) saturate(180%); }
+  .app-bar { position: sticky; top: 0; z-index: 20; border-bottom: 1px solid var(--ios-sep); }
+  .app-bar-inner { height: 56px; padding: 0 24px; display: flex; align-items: center; gap: 22px; }
+  .app-bar-brand { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 600; color: var(--paper); text-decoration: none; }
+  .app-bar-brand img { width: 22px; height: 22px; }
+  .app-bar-link { font-size: 15px; color: var(--ios-blue); text-decoration: none; }
+  .app-bar-link:first-of-type { margin-left: auto; }
+  .app-bar-link:hover, .app-bar-link[aria-current="page"] { color: var(--paper); }
+  .app-bar-admin { color: var(--sunshine); }
+  .shell-side { position: fixed; top: 56px; bottom: 0; left: 0; z-index: 19; width: 232px; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; padding: 18px 12px; border-right: 1px solid var(--ios-sep); }
+  .side-label { font-size: 13px; font-weight: 600; color: var(--fog); margin: 22px 10px 6px; }
+  .side-item { display: flex; align-items: center; gap: 11px; width: 100%; padding: 8px 10px; border-radius: var(--ios-r-sm); color: var(--fog); font-size: 15px; text-decoration: none; }
+  .side-item:hover { background: rgba(255,255,255,.04); color: var(--paper); }
+  .side-item.is-active { background: rgba(10,132,255,.18); color: var(--paper); }
+  .side-icon { width: 28px; height: 28px; border-radius: 7px; display: grid; place-items: center; color: var(--void); font-size: 14px; font-weight: 600; flex: none; }
+  .with-shell { padding-left: 256px; }
+  button, .button { border-radius: 999px; }
+  .button.primary, button.primary { background: var(--ios-blue); border-color: var(--ios-blue); color: #fff; }
+  input, textarea { background: var(--ios-fill); border: 0; border-radius: var(--ios-r-sm); }
+  input:focus, textarea:focus { outline: 2px solid var(--ios-blue); outline-offset: 0; border-color: transparent; }
+  .card { border-radius: var(--ios-r); }
+  .ios-title { font-size: 34px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.1; color: var(--paper); margin: 0 0 22px; }
+  @media (max-width: 900px) {
+    .shell-side { position: sticky; flex-direction: row; align-items: center; gap: 4px; width: auto; padding: 10px; overflow-x: auto; overflow-y: hidden; border-right: 0; border-bottom: 1px solid var(--ios-sep); }
+    .side-label, .side-brand { display: none; }
+    .side-item { width: auto; white-space: nowrap; }
+    .with-shell { padding-left: 0; }
+  }
+  .app-bar-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+  .app-bar-pill {
+    display: inline-flex; align-items: center; font: inherit; font-size: 14px; text-decoration: none;
+    padding: 7px 16px; border-radius: 999px; border: 0; cursor: pointer;
+    background: var(--ios-fill); color: var(--paper);
+  }
+  .app-bar-pill:hover { background: rgba(255, 255, 255, .13); }
+  .app-bar-status { display: inline-flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 12px; color: var(--fog); margin-right: 6px; white-space: nowrap; }
+  .app-bar-status .status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ash); }
+  .app-bar-status .status-dot.online { background: var(--mint); }
+  .app-bar-status .status-dot.offline { background: var(--salmon); }
 </style>
 </head>
 <body>
-<main class="page">
-  <div class="top">
-    <div>
-      <a class="brand" href="index.html"><img src="logo.svg" alt="" />CreditCrate</a>
-      <p class="eyebrow" style="margin-top: 22px">Account</p>
-      <h1>Settings</h1>
-    </div>
-    <a class="button" href="index.html">← Back to CreditCrate</a>
-  </div>
+<header class="app-bar"><div class="app-bar-inner"><a class="app-bar-brand" href="index.html"><img src="logo.svg" alt="" width="22" height="22">CreditCrate</a><div class="app-bar-right"><a class="app-bar-pill" aria-current="page" href="settings.html">Settings</a><a class="app-bar-pill" href="admin.html" id="admin-link" hidden>Admin</a><span class="app-bar-status" role="status"><span class="status-dot" id="api-dot" aria-hidden="true"></span><span id="api-text">Checking service…</span></span><button type="button" class="app-bar-pill" id="bar-sign-out">Sign out</button></div></header><aside class="shell-side" aria-label="CreditCrate apps"><a class="side-item" href="index.html#Home"><span class="side-icon" style="background:#d0d6e0" aria-hidden="true">⌂</span><span>Home</span></a><p class="side-label">Apps</p><a class="side-item" href="index.html#Credits"><span class="side-icon" style="background:#f2a79c" aria-hidden="true">♪</span><span>Credits</span></a><a class="side-item" href="index.html#Contacts"><span class="side-icon" style="background:#a9d8ef" aria-hidden="true">@</span><span>Contacts</span></a><a class="side-item" href="index.html#Packs"><span class="side-icon" style="background:#a3ddc2" aria-hidden="true">▣</span><span>Packs</span></a><a class="side-item" href="index.html#Inbox"><span class="side-icon" style="background:#f3d58b" aria-hidden="true">✉</span><span>Inbox</span></a><a class="side-item" href="index.html#Campaigns"><span class="side-icon" style="background:#c9b6ee" aria-hidden="true">➤</span><span>Campaigns</span></a><a class="side-item" href="index.html#Deal%20Desk"><span class="side-icon" style="background:#8fb8ff" aria-hidden="true">€</span><span>Deal Desk</span></a></aside>
+<main class="page with-shell">
+  <h1 class="ios-title">Settings</h1>
 
   <div id="signed-out" class="card signed-out-card" hidden>
     <h2>You are not signed in</h2>
@@ -272,6 +308,7 @@ async function load() {
   try {
     const account = await api("/account");
     $("signed-in").hidden = false;
+    if (account.is_admin) $("admin-link").hidden = false;
     $("account-email").textContent = account.email;
     renderPlan(account);
     if (account.mail.connected) $("mail-address").textContent = account.mail.address;
@@ -341,6 +378,15 @@ $("send-reset").addEventListener("click", async () => {
 
 $("sign-out").addEventListener("click", signOut);
 load();
+document.getElementById("bar-sign-out").addEventListener("click", () => {
+  try { localStorage.removeItem("creditcrate-token"); } catch {}
+  location.href = "index.html";
+});
+fetch(`${API}/health`).then(r => r.ok).catch(() => false).then(ok => {
+  const dot = document.getElementById("api-dot");
+  dot.className = `status-dot ${ok ? "online" : "offline"}`;
+  document.getElementById("api-text").textContent = ok ? "Service online" : "Service offline";
+});
 </script>
 </body>
 </html>
