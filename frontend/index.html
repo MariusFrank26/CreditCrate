@@ -6172,6 +6172,19 @@ function drawVisualizer(g, st) {
   g.fillText(st.credit ? `PROD. ${st.credit}`.toUpperCase() : "", cx, cy + size * 0.6);
   g.textBaseline = "alphabetic";
 
+  // Loudness of the whole track just above the bottom edge: played part brighter, the rest faint
+  if (st.peaks) {
+    const N = st.peaks.length, x0 = 90, span = W - 180, base = H - 260, maxH = 140;
+    const doneN = st.total ? (st.now / st.total) * N : 0;
+    for (let i = 0; i < N; i++) {
+      const h = Math.max(st.peaks[i] * maxH, 2);
+      g.fillStyle = `rgba(${P.dot},${i < doneN ? 0.35 : 0.12})`;
+      g.fillRect(x0 + (i / N) * span, base - h / 2, (span / N) * 0.6, h);
+    }
+    const px = x0 + (st.total ? st.now / st.total : 0) * span;
+    g.fillStyle = `rgba(${P.accent},0.5)`;
+    g.fillRect(px - 1, base - maxH / 2 - 8, 2, maxH + 16);
+  }
 }
 
 // One-tap looks: each sets the scene, palette and the four Look sliders
@@ -6211,6 +6224,27 @@ function VizTune({ label, min, max, step, value, onChange }) {
   );
 }
 
+// Loudness of each slice of the whole track, scaled so the loudest slice is 1
+async function vizDecode(file, n = 300) {
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  try {
+    const buf = await ctx.decodeAudioData(await file.arrayBuffer());
+    const size = Math.floor(buf.length / n), out = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      let sum = 0;
+      for (let c = 0; c < buf.numberOfChannels; c++) {
+        const d = buf.getChannelData(c);
+        for (let j = i * size; j < (i + 1) * size; j++) sum += d[j] * d[j];
+      }
+      out[i] = Math.sqrt(sum / (size * buf.numberOfChannels));
+    }
+    const top = Math.max(...out, 1e-6);
+    return out.map(v => v / top);
+  } finally {
+    ctx.close();
+  }
+}
+
 function VisualizerTool() {
   const [file, setFile] = useState(null);
   const [title, setTitle] = useState("");
@@ -6224,14 +6258,15 @@ function VisualizerTool() {
   const [playing, setPlaying] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [download, setDownload] = useState(null);
+  const [peaks, setPeaks] = useState(null); // loudness per slice of the whole track, 0 to 1
   const [status, setStatus] = useState("Choose an MP3 or WAV to start.");
   const canvasRef = useRef(null);
   const audioRef = useRef(null);
   const graphRef = useRef(null); // { ctx, analyser } for the current track
   const stopWatch = useRef(null); // stops playback at the end of the chosen range
-  const playheadRef = useRef(null); // the position marker on the clip slider
+  const playheadRef = useRef(null); // the position marker on the waveform
   const live = useRef({});
-  live.current = { title, credit, scene, palette, pal: VIZ_PALETTES[palette], opts };
+  live.current = { title, credit, scene, palette, pal: VIZ_PALETTES[palette], opts, peaks };
 
   // A new track gets a fresh audio element and clears any old export; the clip starts as the whole track
   useEffect(() => {
@@ -6250,8 +6285,11 @@ function VisualizerTool() {
     setDuration(0);
     setPlaying(false);
     setDownload(null);
+    setPeaks(null);
     setStatus(`${file.name} is ready. Play it to preview, or export the video.`);
-    return () => { audio.pause(); URL.revokeObjectURL(audio.src); };
+    let cancelled = false;
+    vizDecode(file).then(p => { if (!cancelled) setPeaks(p); }).catch(() => {});
+    return () => { cancelled = true; audio.pause(); URL.revokeObjectURL(audio.src); };
   }, [file]);
 
   // Draws every frame. The sound is smoothed first, so the dots and waveform glide instead of jittering
@@ -6311,6 +6349,7 @@ function VisualizerTool() {
         pal,
         kick,
         bass: bassFast,
+        peaks: live.current.peaks,
         title: live.current.title,
         credit: live.current.credit,
         now: a ? a.currentTime : 0,
