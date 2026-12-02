@@ -6304,14 +6304,6 @@ function drawVisualizer(g, st) {
   }
 }
 
-// One-tap looks: each sets the scene, palette and the four Look sliders
-const VIZ_PRESETS = {
-  "Deep space": { scene: "Black hole", palette: "Ocean", look: { size: 1, motion: 0.6, glow: 1.4, particles: 0.8 } },
-  "Warm": { scene: "Rings", palette: "Ember", look: { size: 1.1, motion: 1, glow: 0.8, particles: 0.4 } },
-  "Night drive": { scene: "Scope", palette: "Orchid", look: { size: 0.9, motion: 1.4, glow: 1.2, particles: 1 } },
-  "Minimal": { scene: "Spectrum", palette: "Mono", look: { size: 1, motion: 0.5, glow: 0.6, particles: 0.2 } },
-};
-
 // Blends two "r,g,b" colours; m = 0 keeps a, m = 1 gives b
 function vizMixRgb(a, b, m) {
   const pa = a.split(",").map(Number), pb = b.split(",").map(Number);
@@ -6595,11 +6587,16 @@ function VisualizerTool() {
     });
   }
 
-  function applyPreset(name) {
-    const p = VIZ_PRESETS[name];
-    setScene(p.scene);
-    setPalette(p.palette);
-    setOpts({ ...p.look });
+  // Picks a random scene, palette and Look settings, each Look slider within its own range and step
+  function randomizeLook() {
+    const pick = list => list[Math.floor(Math.random() * list.length)];
+    setScene(pick(VIZ_SCENES));
+    setPalette(pick(Object.keys(VIZ_PALETTES)));
+    const next = {};
+    for (const [key, , min, max, step] of VIZ_TUNES) {
+      next[key] = +(min + Math.round((Math.random() * (max - min)) / step) * step).toFixed(2);
+    }
+    setOpts(next);
   }
 
   // Drag along the clip to move the playhead; it stays inside the clip
@@ -6677,14 +6674,7 @@ function VisualizerTool() {
           Producer credit
           <input type="text" value={credit} maxLength={40} placeholder="Your name" onChange={e => setCredit(e.target.value)} />
         </label>
-        <div className="viz-field">
-          <span>Preset</span>
-          <div className="viz-chips">
-            {Object.keys(VIZ_PRESETS).map(name => (
-              <button key={name} type="button" className="viz-chip" onClick={() => applyPreset(name)}>{name}</button>
-            ))}
-          </div>
-        </div>
+        <button type="button" className="back-btn viz-reset" onClick={randomizeLook}>Randomize</button>
         <div className="viz-field">
           <span>Scene</span>
           <div className="viz-chips">
