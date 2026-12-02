@@ -2526,6 +2526,42 @@
   .side-item:hover { background: rgba(255, 255, 255, .06); }
   .side-item.is-active { background: transparent; color: var(--paper); font-weight: 600; }
   .side-item.is-active .side-icon { box-shadow: 0 0 0 2px var(--ios-blue); }
+
+  /* ── SIDEBAR ICONS: simple line icons, like iOS sidebars: grey, blue when selected ── */
+  .side-icon { width: 24px; height: 24px; background: none; color: var(--fog); display: inline-flex; align-items: center; justify-content: center; flex: none; }
+  .side-icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .side-item.is-active .side-icon { color: var(--ios-blue); box-shadow: none; }
+
+  /* ── TIPS SWITCH (iOS style) ── */
+  .ios-switch-wrap { display: inline-flex; align-items: center; gap: 8px; margin-right: 4px; }
+  .ios-switch-text { font-size: 14px; color: var(--fog); }
+  .ios-switch {
+    position: relative; width: 51px; height: 31px; padding: 0; border: 0; border-radius: 999px; cursor: pointer;
+    background: rgba(120, 120, 128, .36); transition: background .25s ease;
+  }
+  .ios-switch.is-on { background: #34c759; }
+  .ios-switch-knob {
+    position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%;
+    background: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, .3); transition: transform .25s ease;
+  }
+  .ios-switch.is-on .ios-switch-knob { transform: translateX(20px); }
+  .ios-switch:focus-visible { outline: 2px solid var(--ios-blue); outline-offset: 3px; }
+
+  /* ── TIPS: hints beside the controls ── */
+  .tip {
+    position: fixed; z-index: 40; padding: 9px 12px; border-radius: 12px;
+    background: var(--obsidian); color: var(--paper); font-size: 13px; line-height: 1.4;
+    box-shadow: 0 12px 30px -10px rgba(0, 0, 0, .7); pointer-events: none;
+    animation: tip-in .2s ease-out;
+  }
+  .tip::before {
+    content: ""; position: absolute; top: 50%; width: 10px; height: 10px; margin-top: -5px;
+    background: var(--obsidian); transform: rotate(45deg);
+  }
+  .tip.is-right::before { left: -5px; }
+  .tip.is-left::before { right: -5px; }
+  @keyframes tip-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .tip, .ios-switch, .ios-switch-knob { animation: none; transition: none; } }
 </style>
 </head>
 <body>
@@ -5595,17 +5631,19 @@ function OverviewTool({ token, onAuthError }) {
 // The apps as a picture gallery: one app in front, its neighbours peeking in from the sides.
 // Swipe or drag left and right, use the arrow keys, the tabs in the title bar, or the dots.
 // The sidebar apps, in order. Each one is an AppWindow with the same name below.
-const SIDE_APPS = [
-  ["Credits", "♪", "#f2a79c"],
-  ["Contacts", "@", "#a9d8ef"],
-  ["Packs", "▣", "#a3ddc2"],
-  ["Inbox", "✉", "#f3d58b"],
-  ["Campaigns", "➤", "#c9b6ee"],
-  ["Deal Desk", "€", "#8fb8ff"],
-];
+const SIDE_APPS = ["Credits", "Contacts", "Packs", "Inbox", "Campaigns", "Deal Desk"];
+const SIDE_ICONS = {
+  "Credits": `<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>`,
+  "Contacts": `<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>`,
+  "Packs": `<path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/>`,
+  "Inbox": `<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>`,
+  "Campaigns": `<path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/>`,
+  "Deal Desk": `<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M8 13h8M8 17h5"/>`,
+};
+const SIDE_HOME_ICON = `<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>`;
 
 function AppSidebar({ section, onSelect }) {
-  const row = (name, glyph, color) => (
+  const row = (name, icon) => (
     <button
       key={name}
       type="button"
@@ -5614,16 +5652,105 @@ function AppSidebar({ section, onSelect }) {
       aria-current={section === name ? "page" : undefined}
       onClick={() => onSelect(name)}
     >
-      <span className="side-icon" style={{ background: color }} aria-hidden="true">{glyph}</span>
+      <span className="side-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" dangerouslySetInnerHTML={{ __html: icon }} />
+      </span>
       <span>{name}</span>
     </button>
   );
   return (
     <aside className="shell-side" aria-label="CreditCrate apps">
-      {row("Home", "⌂", "#d0d6e0")}
+      {row("Home", SIDE_HOME_ICON)}
       <p className="side-label">Apps</p>
-      {SIDE_APPS.map(([name, glyph, color]) => row(name, glyph, color))}
+      {SIDE_APPS.map(name => row(name, SIDE_ICONS[name]))}
     </aside>
+  );
+}
+
+// ── Tips: small hints next to the controls in each app, shown only when the switch is on ──
+const TIPS_KEY = "creditcrate.tips";
+
+function tipsFlag() {
+  try { return localStorage.getItem(TIPS_KEY) === "1"; } catch { return false; }
+}
+
+function setTipsFlag(on) {
+  try { on ? localStorage.setItem(TIPS_KEY, "1") : localStorage.removeItem(TIPS_KEY); } catch {}
+}
+
+// Each hint: [what to point at, what it says]
+const APP_TIPS = {
+  Home: [[".ov .metric-grid", "Your numbers update as you work."]],
+  Credits: [['input[placeholder^="e.g. Iceman"]', "Type an album or artist here to find its credits."]],
+  Contacts: [[".ios-add", "Add contacts here, or import a CSV."]],
+  Packs: [[".ios-add", "Add a pack here, with its Dropbox or Drive link."]],
+  Inbox: [[".imsg-list", "Pick a message here to see its samples."]],
+  Campaigns: [[".cmp-list-head .back-btn", "Start a new campaign here."]],
+  "Deal Desk": [[".tool-frame", "Pick a document to start. It is saved in this browser."]],
+};
+
+function TipsSwitch({ on, onChange }) {
+  return (
+    <span className="ios-switch-wrap">
+      <span className="ios-switch-text" id="tips-label">Tips</span>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={on}
+        aria-labelledby="tips-label"
+        className={`ios-switch${on ? " is-on" : ""}`}
+        onClick={() => onChange(!on)}
+      >
+        <span className="ios-switch-knob" />
+      </button>
+    </span>
+  );
+}
+
+// Places a small hint beside each control of the current app. Re-checks as things move or load.
+function AppTips({ section }) {
+  const [spots, setSpots] = useState([]);
+
+  useEffect(() => {
+    function measure() {
+      const next = (APP_TIPS[section] || []).flatMap(([selector, text]) => {
+        const el = document.querySelector(selector);
+        if (!el) return [];
+        const r = el.getBoundingClientRect();
+        return [{ text, top: r.top, left: r.left, right: r.right, height: r.height }];
+      });
+      const key = JSON.stringify(next);
+      setSpots(prev => (JSON.stringify(prev) === key ? prev : next));
+    }
+    measure();
+    const timer = setInterval(measure, 700);
+    window.addEventListener("resize", measure);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("resize", measure);
+    };
+  }, [section]);
+
+  return (
+    <>
+      {spots.map((spot, i) => {
+        const width = 220;
+        const spaceRight = window.innerWidth - spot.right;
+        const onRight = spaceRight > width + 24;
+        const left = onRight ? spot.right + 14 : Math.max(12, spot.left - width - 14);
+        const top = Math.max(68, spot.top + spot.height / 2 - 18);
+        return (
+          <div
+            key={i}
+            className={`tip ${onRight ? "is-right" : "is-left"}`}
+            style={{ left, top, width }}
+            role="note"
+          >
+            {spot.text}
+          </div>
+        );
+      })}
+    </>
   );
 }
 
@@ -5719,7 +5846,7 @@ function AppTour({ step, onStep, onClose }) {
 }
 
 // Links such as index.html#Credits open that app. The sidebar keeps the address in step.
-const SECTION_NAMES = ["Home", ...SIDE_APPS.map(([name]) => name)];
+const SECTION_NAMES = ["Home", ...SIDE_APPS];
 
 function sectionFromHash() {
   const name = decodeURIComponent(window.location.hash.slice(1));
@@ -6367,6 +6494,8 @@ function App() {
   const [token, setToken] = useState(readToken);
   const [section, setSection] = useState(sectionFromHash);
   const [tour, setTour] = useState(null); // the tour step on screen, or null
+  const [tips, setTipsState] = useState(tipsFlag);
+  const setTips = on => { setTipsState(on); setTipsFlag(on); };
 
   const [apiStatus, setApiStatus] = useState("checking"); // checking | online | offline
   const [mailAccount, setMailAccount] = useState(null); // the connected Gmail, once signed in
@@ -6587,6 +6716,7 @@ function App() {
             CreditCrate
           </a>
           <div className="app-bar-right">
+            <TipsSwitch on={tips} onChange={setTips} />
             <button type="button" className="app-bar-pill" onClick={() => setTour(0)}>Tour</button>
             <a className="app-bar-pill" href="settings.html" data-tour="settings">Settings</a>
             {isAdmin && <a className="app-bar-pill" href="admin.html">Admin</a>}
@@ -6599,6 +6729,7 @@ function App() {
         </div>
       </div>
     )}
+    {token && !gated && tips && <AppTips section={section} />}
     {token && !gated && tour !== null && (
       <AppTour
         step={tour}
