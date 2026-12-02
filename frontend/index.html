@@ -21,7 +21,7 @@
 <link rel="icon" type="image/svg+xml" href="logo.svg" />
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&family=JetBrains+Mono:wght@400;500&family=Michroma&display=swap" rel="stylesheet">
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -2619,6 +2619,7 @@
   .viz-chip { display: inline-flex; align-items: center; padding: 8px 14px; border: 0; border-radius: 999px; background: rgba(255,255,255,0.08); color: var(--fog); font: inherit; font-size: 14px; cursor: pointer; }
   .viz-chip[aria-pressed="true"] { background: var(--paper, #fff); color: var(--void, #000); }
   .viz-swatch { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 8px; }
+  .viz-range { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 </style>
 <link rel="stylesheet" href="ios.css" />
 </head>
@@ -5988,6 +5989,25 @@ function vizDebris(g, st, cx, cy, R, tilt, front) {
   g.restore();
 }
 
+// The waveform as a closed loop: each point is pushed out or in by the sample at that angle
+function vizWave(g, st, cx, cy, rx, ry, amp, rot) {
+  const N = 160, n = st.wave.length;
+  g.save();
+  g.translate(cx, cy);
+  g.rotate(rot);
+  g.beginPath();
+  for (let i = 0; i <= N; i++) {
+    const a = (i / N) * Math.PI * 2;
+    const k = 1 + st.wave[(i * 2) % n] * amp;
+    const x = Math.cos(a) * rx * k, y = Math.sin(a) * ry * k;
+    if (i === 0) g.moveTo(x, y);
+    else g.lineTo(x, y);
+  }
+  g.closePath();
+  g.stroke();
+  g.restore();
+}
+
 function vizPlanet(g, st, cx, cy, R) {
   const P = st.pal, t = st.angle;
   const halo = g.createRadialGradient(cx, cy, R * 0.9, cx, cy, R * 1.9);
@@ -5998,18 +6018,15 @@ function vizPlanet(g, st, cx, cy, R) {
   vizDebris(g, st, cx, cy, R, 0.32, false);
   vizSphere(g, st, cx, cy, R, t);
   vizDebris(g, st, cx, cy, R, 0.32, true);
-  // Orbit: a dashed ellipse with blocks that follow the spectrum
+  // The orbit is the waveform itself
+  g.strokeStyle = `rgba(${P.accent},0.9)`;
+  g.lineWidth = 3;
+  vizWave(g, st, cx, cy, R * 1.75, R * 0.55, 0.22, -0.28);
+  // Spectrum blocks ride the same loop
   g.save();
   g.translate(cx, cy);
   g.rotate(-0.28);
   const rx = R * 1.75, ry = R * 0.55;
-  g.strokeStyle = `rgba(${P.accent},0.6)`;
-  g.lineWidth = 2;
-  g.setLineDash([18, 12]);
-  g.beginPath();
-  g.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
-  g.stroke();
-  g.setLineDash([]);
   const N = 32;
   for (let i = 0; i < N; i++) {
     const v = (st.bins[i * 2] || 0) / 255;
@@ -6036,12 +6053,11 @@ function vizBlackHole(g, st, cx, cy, R) {
   g.arc(cx, cy, R, 0, Math.PI * 2);
   g.fill();
   vizDebris(g, st, cx, cy, R, 0.28, true);
-  // Photon ring hugging the horizon, and the bent light arcing over the top
+  // The photon ring is the waveform, wrapped around the horizon
   g.strokeStyle = `rgba(${P.dot},${0.6 + st.level * 0.4})`;
-  g.lineWidth = 3 + st.level * 8;
-  g.beginPath();
-  g.arc(cx, cy, R * 1.04, 0, Math.PI * 2);
-  g.stroke();
+  g.lineWidth = 3 + st.level * 6;
+  vizWave(g, st, cx, cy, R * 1.04, R * 1.04, 0.07, 0);
+  // Bent light arcing over the top
   g.strokeStyle = `rgba(${P.accent},0.5)`;
   g.lineWidth = 3;
   g.beginPath();
@@ -6051,14 +6067,13 @@ function vizBlackHole(g, st, cx, cy, R) {
 
 function vizPulsar(g, st, cx, cy, R) {
   const P = st.pal, t = st.angle;
-  // Expanding pulses
+  // Expanding pulses, each one a waveform loop
   for (let k = 0; k < 3; k++) {
     const ph = (t * 0.5 + k / 3) % 1;
-    g.strokeStyle = `rgba(${P.accent},${(1 - ph) * 0.4})`;
+    const r = R * (1.2 + ph * 4);
+    g.strokeStyle = `rgba(${P.accent},${(1 - ph) * 0.45})`;
     g.lineWidth = 3;
-    g.beginPath();
-    g.arc(cx, cy, R * (1.2 + ph * 4), 0, Math.PI * 2);
-    g.stroke();
+    vizWave(g, st, cx, cy, r, r, 0.1, 0);
   }
   // Two beams on opposite sides, turning
   g.save();
@@ -6088,17 +6103,6 @@ function vizPulsar(g, st, cx, cy, R) {
   g.arc(cx, cy, R * 0.9, 0, Math.PI * 2);
   g.fill();
   vizSphere(g, st, cx, cy, R * 0.45, t * 2);
-}
-
-function vizSpectrum(g, st, W, H) {
-  const P = st.pal, n = 64, bw = 10, gap = 6;
-  const x0 = (W - (n * (bw + gap) - gap)) / 2;
-  for (let i = 0; i < n; i++) {
-    const v = (st.bins[i * 2] || 0) / 255;
-    const h = 4 + v * 120;
-    g.fillStyle = `rgba(${P.dot},${0.1 + v * 0.5})`;
-    g.fillRect(x0 + i * (bw + gap), H - 300 - h, bw, h);
-  }
 }
 
 function drawVisualizer(g, st) {
@@ -6137,21 +6141,28 @@ function drawVisualizer(g, st) {
   else if (st.scene === "Pulsar") vizPulsar(g, st, cx, cy, R);
   else vizPlanet(g, st, cx, cy, R);
 
-  vizSpectrum(g, st, W, H);
-
-  // Top: title and producer credit on the left, length on the right
-  g.textAlign = "left";
-  g.fillStyle = "#FFFFFF";
-  g.font = "700 64px Inter, sans-serif";
-  g.letterSpacing = "4px";
-  g.fillText((st.title || "UNTITLED").toUpperCase(), 80, 130);
-  g.letterSpacing = "0px";
-  g.fillStyle = `rgb(${P.accent})`;
-  g.font = `500 36px ${VIZ_MONO}`;
-  g.fillText(st.credit ? `PROD. ${st.credit}`.toUpperCase() : "", 80, 185);
+  // Top right: length
   g.textAlign = "right";
   g.fillStyle = `rgb(${P.dot})`;
+  g.font = `500 40px ${VIZ_MONO}`;
   g.fillText(st.total ? vizClock(st.total, false) : "", W - 80, 130);
+
+  // Title and credit sit inside the scene, fitted to the object's width
+  const title = (st.title || "UNTITLED").toUpperCase();
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  let size = 120;
+  g.font = `400 ${size}px Michroma, sans-serif`;
+  const maxW = R * 2.6;
+  const w = g.measureText(title).width;
+  if (w > maxW) size = Math.max(40, Math.floor(size * maxW / w));
+  g.font = `400 ${size}px Michroma, sans-serif`;
+  g.fillStyle = `rgba(${P.dot},0.95)`;
+  g.fillText(title, cx, cy - size * 0.1);
+  g.font = `500 34px ${VIZ_MONO}`;
+  g.fillStyle = `rgb(${P.accent})`;
+  g.fillText(st.credit ? `PROD. ${st.credit}`.toUpperCase() : "", cx, cy + size * 0.6);
+  g.textBaseline = "alphabetic";
 
   // Bottom: timestamp, progress and level
   g.textAlign = "left";
@@ -6172,6 +6183,9 @@ function VisualizerTool() {
   const [credit, setCredit] = useState("");
   const [scene, setScene] = useState("Planet");
   const [palette, setPalette] = useState("Mono");
+  const [start, setStart] = useState("0");
+  const [length, setLength] = useState("0");
+  const [duration, setDuration] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [download, setDownload] = useState(null);
@@ -6179,6 +6193,7 @@ function VisualizerTool() {
   const canvasRef = useRef(null);
   const audioRef = useRef(null);
   const graphRef = useRef(null); // { ctx, analyser } for the current track
+  const stopWatch = useRef(null); // stops playback at the end of the chosen range
   const live = useRef({});
   live.current = { title, credit, scene, pal: VIZ_PALETTES[palette] };
 
@@ -6186,17 +6201,20 @@ function VisualizerTool() {
   useEffect(() => {
     if (!file) return undefined;
     const audio = new Audio(URL.createObjectURL(file));
+    audio.onloadedmetadata = () => setDuration(audio.duration);
     audio.onended = () => setPlaying(false);
     audioRef.current = audio;
     if (graphRef.current) graphRef.current.ctx.close();
     graphRef.current = null;
+    if (stopWatch.current) stopWatch.current();
+    setDuration(0);
     setPlaying(false);
     setDownload(null);
     setStatus(`${file.name} is ready. Play it to preview, or export the video.`);
     return () => { audio.pause(); URL.revokeObjectURL(audio.src); };
   }, [file]);
 
-  // Draws every frame; the dots, debris and bars follow the sound when it plays
+  // Draws every frame; the dots, debris and waveform follow the sound when it plays
   useEffect(() => {
     const g = canvasRef.current.getContext("2d");
     const bins = new Uint8Array(128);
@@ -6215,6 +6233,7 @@ function VisualizerTool() {
         level = Math.sqrt(sum / wave.length);
       } else {
         bins.fill(0);
+        wave.fill(0);
       }
       angle += 0.006 + level * 0.02;
       const a = audioRef.current;
@@ -6222,6 +6241,7 @@ function VisualizerTool() {
         angle,
         level,
         bins,
+        wave,
         scene: live.current.scene,
         pal: live.current.pal,
         title: live.current.title,
@@ -6248,6 +6268,30 @@ function VisualizerTool() {
     return graphRef.current;
   }
 
+  // The part of the track to use: from the start point for the chosen length, or to the end
+  function range() {
+    const audio = audioRef.current;
+    const total = audio && isFinite(audio.duration) ? audio.duration : 0;
+    const from = Math.min(Math.max(Number(start) || 0, 0), total);
+    const len = Number(length) || 0;
+    const to = len > 0 ? Math.min(total, from + len) : total;
+    return { from, to };
+  }
+
+  // Pauses the track once it reaches the end of the range
+  function watchEnd(audio, to, onDone) {
+    if (stopWatch.current) stopWatch.current();
+    const check = () => {
+      if (audio.currentTime >= to) {
+        audio.pause();
+        stopWatch.current();
+        onDone();
+      }
+    };
+    audio.addEventListener("timeupdate", check);
+    stopWatch.current = () => audio.removeEventListener("timeupdate", check);
+  }
+
   function togglePlay() {
     const audio = audioRef.current;
     if (!audio) return;
@@ -6256,16 +6300,24 @@ function VisualizerTool() {
       setPlaying(false);
       return;
     }
+    const { from, to } = range();
     connectGraph();
+    if (audio.currentTime < from || audio.currentTime >= to) audio.currentTime = from;
+    watchEnd(audio, to, () => setPlaying(false));
     audio.play().then(() => setPlaying(true)).catch(() => setStatus("This browser would not play the file."));
   }
 
-  // Plays the track once from the start while recording the picture and the sound
+  // Plays the chosen range once from its start while recording the picture and the sound
   function exportVideo() {
     const audio = audioRef.current;
     if (!audio) return;
     if (!window.MediaRecorder) {
       setStatus("Video export needs a desktop Chrome or Edge browser.");
+      return;
+    }
+    const { from, to } = range();
+    if (to - from < 1) {
+      setStatus("Pick a start and a length that leave at least a second of track.");
       return;
     }
     const { ctx, analyser } = connectGraph();
@@ -6285,13 +6337,14 @@ function VisualizerTool() {
       setPlaying(false);
       setStatus("Done. Download the video and post it.");
     };
-    audio.addEventListener("ended", () => { if (recorder.state !== "inactive") recorder.stop(); }, { once: true });
-    audio.currentTime = 0;
+    watchEnd(audio, to, () => { if (recorder.state !== "inactive") recorder.stop(); });
+    audio.currentTime = from;
     setExporting(true);
     setDownload(null);
-    setStatus("Recording in real time, so the video takes as long as the track. Reels allow up to 90 seconds.");
+    setStatus(`Recording ${vizClock(to - from, false)} from ${vizClock(from, false)} in real time. Reels allow up to 90 seconds.`);
     recorder.start();
     audio.play().then(() => setPlaying(true)).catch(() => {
+      if (stopWatch.current) stopWatch.current();
       if (recorder.state !== "inactive") recorder.stop();
       setExporting(false);
       setStatus("This browser would not play the file.");
@@ -6308,6 +6361,17 @@ function VisualizerTool() {
           Track (MP3 or WAV)
           <input type="file" accept="audio/*" onChange={e => setFile(e.target.files[0] || null)} />
         </label>
+        <p className="viz-note">{duration ? `Track is ${vizClock(duration, false)} long.` : "Choose a track to see its length."}</p>
+        <div className="viz-range">
+          <label className="viz-field">
+            Start (seconds)
+            <input type="number" min="0" step="0.5" value={start} onChange={e => setStart(e.target.value)} />
+          </label>
+          <label className="viz-field">
+            Length (seconds, 0 = to the end)
+            <input type="number" min="0" step="1" value={length} onChange={e => setLength(e.target.value)} />
+          </label>
+        </div>
         <label className="viz-field">
           Title
           <input type="text" value={title} maxLength={40} placeholder="Your track name" onChange={e => setTitle(e.target.value)} />
