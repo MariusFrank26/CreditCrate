@@ -658,6 +658,17 @@
   }
 </style>
 <link rel="stylesheet" href="../../ios.css" />
+
+<style>
+  /* Inside CreditCrate the sidebar already names the app, so the page drops its own title and frame */
+  .embed .brand-block { display: none; }
+  .embed header { border: 0; }
+  html.embed, html.embed body { background: transparent; }
+  html.embed body::before, html.embed body::after { display: none; }
+</style>
+<script>
+  if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('embed');
+</script>
 </head>
 <body>
 <header>
