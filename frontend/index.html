@@ -2436,6 +2436,65 @@
   .ios-search, .ios-search input { border-radius: var(--ios-r-sm); }
   .ios-chip, .chip, .people-filters button { border-radius: 999px; }
   .ios-group { background: var(--ios-surface, var(--obsidian)); }
+
+  /* ── HOME OVERVIEW ── */
+  .ov { display: flex; flex-direction: column; gap: 22px; }
+  .ov-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .ov-card {
+    background: var(--carbon); border: 1px solid var(--graphite); border-radius: var(--ios-r, 14px);
+    padding: 20px; display: flex; flex-direction: column; gap: 14px; min-width: 0;
+  }
+  .ov-title { font-size: 15px; font-weight: 600; color: var(--paper); }
+  .ov-empty { font-size: 14px; color: var(--fog); }
+  .ov-big { font-size: 28px; font-weight: 600; letter-spacing: -0.02em; color: var(--paper); }
+  .ov-big span { font-size: 14px; font-weight: 400; color: var(--fog); letter-spacing: 0; }
+  .ov-bar { display: block; height: 8px; border-radius: 999px; background: var(--graphite); overflow: hidden; }
+  .ov-bar > span { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #0a84ff, #7fc4ff); transition: width .6s ease; }
+  .ov-bars { list-style: none; display: flex; flex-direction: column; gap: 12px; }
+  .ov-bars li { display: grid; grid-template-columns: 96px minmax(0, 1fr) 36px; align-items: center; gap: 12px; font-size: 14px; }
+  .ov-bar-label { color: var(--fog); text-transform: capitalize; }
+  .ov-bar-value { text-align: right; font-family: var(--mono); color: var(--paper); }
+  .ov-list { list-style: none; display: flex; flex-direction: column; }
+  .ov-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 10px 0; border-top: 1px solid var(--graphite); font-size: 14px; }
+  .ov-list li:first-child { border-top: 0; }
+  .ov-list-name { color: var(--paper); font-weight: 510; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ov-list-meta { grid-column: 1; font-size: 13px; color: var(--fog); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ov-list-time { grid-row: 1 / span 2; grid-column: 2; font-family: var(--mono); font-size: 12px; color: var(--ash); align-self: center; }
+  @media (max-width: 720px) { .ov-grid { grid-template-columns: minmax(0, 1fr); } }
+
+  /* ── FOOTER: always at the bottom, below the content ── */
+  .page { min-height: 100vh; display: flex; flex-direction: column; }
+  .page > main { flex: 1 0 auto; width: 100%; }
+  .site-footer { margin-top: 56px; }
+
+  /* ── GUIDED TOUR ── */
+  .tour-layer { position: fixed; inset: 0; z-index: 90; pointer-events: none; }
+  .tour-layer > * { pointer-events: auto; }
+  .tour-scrim { position: absolute; inset: 0; background: rgba(8, 9, 10, .62); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+  .tour-spot {
+    position: fixed; border-radius: 14px; pointer-events: none;
+    box-shadow: 0 0 0 9999px rgba(8, 9, 10, .62);
+    transition: left .3s ease, top .3s ease, width .3s ease, height .3s ease;
+  }
+  .tour-card {
+    position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%);
+    width: min(420px, calc(100vw - 32px)); padding: 22px 22px 18px; border-radius: 18px;
+    background: var(--obsidian); border: 1px solid var(--graphite);
+    box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .85);
+    display: flex; flex-direction: column; gap: 10px;
+    animation: confirm-pop .22s cubic-bezier(.2, .8, .2, 1);
+  }
+  .tour-card.is-center { top: 50%; bottom: auto; transform: translate(-50%, -50%); }
+  .tour-step { font-size: 12px; color: var(--ash); }
+  .tour-title { font-size: 19px; font-weight: 600; letter-spacing: -0.01em; color: var(--paper); }
+  .tour-text { font-size: 15px; line-height: 1.55; color: var(--fog); }
+  .tour-dots { display: flex; gap: 6px; margin-top: 4px; }
+  .tour-dot { width: 6px; height: 6px; border-radius: 999px; background: var(--smoke); }
+  .tour-dot.is-on { width: 18px; background: var(--paper); }
+  .tour-hide { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--fog); margin-top: 4px; cursor: pointer; }
+  .tour-hide input { width: 16px; height: 16px; accent-color: var(--ios-blue); }
+  .tour-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  @media (prefers-reduced-motion: reduce) { .tour-spot, .tour-card { transition: none; animation: none; } }
 </style>
 </head>
 <body>
@@ -5380,43 +5439,124 @@ function StatTile({ label, value, hint, accent }) {
 
 // The home strip: a greeting and three figures. The apps themselves are the dashboard.
 function OverviewTool({ token, onAuthError }) {
-  const [counts, setCounts] = useState(null);
+  const [data, setData] = useState(null);
   const { error, run } = useToolRunner(onAuthError);
 
   useEffect(() => {
     run(async () => {
-      const [contacts, packs, campaigns] = await Promise.all([
+      const [contacts, packs, campaigns, history, activity, mail] = await Promise.all([
         callApi("/contacts", token),
         callApi("/packs", token),
         callApi("/campaigns", token),
+        callApi("/history", token),
+        callApi("/activity", token),
+        callApi("/mail/account", token),
       ]);
-      setCounts({
-        contacts: contacts.contacts.length,
-        packs: packs.packs.length,
-        sent: campaigns.campaigns.filter(c => c.status === "sent").length,
+      setData({
+        contacts: contacts.contacts,
+        packs: packs.packs,
+        campaigns: campaigns.campaigns,
+        searches: history.searches,
+        activity,
+        mail,
       });
     });
   }, []);
 
   const hour = new Date().getHours();
   const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
-  const figures = [["Contacts", counts?.contacts], ["Packs", counts?.packs], ["Campaigns sent", counts?.sent]];
+  const contacts = data?.contacts ?? [];
+  const campaigns = data?.campaigns ?? [];
+  const sent = campaigns.reduce((n, c) => n + (c.sent || 0), 0);
+  const opened = campaigns.reduce((n, c) => n + (c.opened || 0), 0);
+  const clicked = campaigns.reduce((n, c) => n + (c.clicked || 0), 0);
+  const counts = {};
+  contacts.forEach(c => { const key = c.source || "manual"; counts[key] = (counts[key] || 0) + 1; });
+  const sources = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  const maxSource = Math.max(1, ...sources.map(([, n]) => n));
+  const mail = data?.mail;
+  const recent = (data?.activity?.recent ?? []).slice(0, 5);
 
   return (
-    <div className="dash-strip">
+    <div className="ov">
       <div className="dash-hello">
         <p className="dash-date">{new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}</p>
         <h2 className="dash-greeting">{greeting}.</h2>
       </div>
       <ToolMessages error={error} />
-      <dl className="dash-figures">
-        {figures.map(([label, value]) => (
-          <div key={label} className="dash-figure">
-            <dt>{label}</dt>
-            <dd>{value ?? "—"}</dd>
+      {!data ? (
+        <ToolLoading label="Loading your overview…" />
+      ) : (
+        <>
+          <div className="metric-grid">
+            <MetricTile label="Contacts" value={contacts.length} hint={`${sources.length} ${sources.length === 1 ? "source" : "sources"}`} color="#a9d8ef" />
+            <MetricTile label="Packs" value={data.packs.length} hint="on your shelf" color="#a3ddc2" />
+            <MetricTile label="Searches" value={data.searches.length} hint="albums looked up" color="#f2a79c" />
+            <MetricTile label="Emails sent" value={sent} hint={`${campaigns.length} ${campaigns.length === 1 ? "campaign" : "campaigns"}`} color="#c9b6ee" />
           </div>
-        ))}
-      </dl>
+
+          <div className="ov-grid">
+            <section className="ov-card">
+              <h3 className="ov-title">Campaign results</h3>
+              {sent ? (
+                <div className="ring-row">
+                  <Ring part={opened} whole={sent} label="Open rate" detail={`${opened} of ${sent} opened`} color="#0a84ff" />
+                  <Ring part={clicked} whole={sent} label="Click rate" detail={`${clicked} of ${sent} clicked`} color="#a3ddc2" />
+                </div>
+              ) : (
+                <p className="ov-empty">Results show here once your first campaign has been sent.</p>
+              )}
+            </section>
+
+            <section className="ov-card">
+              <h3 className="ov-title">Gmail today</h3>
+              {mail?.connected ? (
+                <>
+                  <p className="ov-big">{mail.sent_today} <span>of {mail.daily_limit} sent in the last 24 hours</span></p>
+                  <div className="ov-bar"><span style={{ width: `${Math.min(100, (100 * mail.sent_today) / mail.daily_limit)}%` }} /></div>
+                  <p className="ov-empty">{mail.address}</p>
+                </>
+              ) : (
+                <p className="ov-empty">Connect your Gmail in Campaigns to start sending.</p>
+              )}
+            </section>
+
+            <section className="ov-card">
+              <h3 className="ov-title">Contacts by source</h3>
+              {sources.length ? (
+                <ul className="ov-bars">
+                  {sources.map(([source, n]) => (
+                    <li key={source}>
+                      <span className="ov-bar-label">{source}</span>
+                      <span className="ov-bar"><span style={{ width: `${(100 * n) / maxSource}%` }} /></span>
+                      <span className="ov-bar-value">{n}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="ov-empty">Add contacts or import a CSV to see where they come from.</p>
+              )}
+            </section>
+
+            <section className="ov-card">
+              <h3 className="ov-title">Recent opens</h3>
+              {recent.length ? (
+                <ul className="ov-list">
+                  {recent.map((a, i) => (
+                    <li key={i}>
+                      <span className="ov-list-name">{a.name}</span>
+                      <span className="ov-list-meta">{a.kind === "click" ? "clicked in" : "opened"} {a.subject}</span>
+                      <span className="ov-list-time">{timeAgo(a.created_at)}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="ov-empty">Opens from your campaigns will show up here.</p>
+              )}
+            </section>
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -5438,6 +5578,7 @@ function AppSidebar({ section, onSelect }) {
     <button
       key={name}
       type="button"
+      data-tour={name}
       className={`side-item${section === name ? " is-active" : ""}`}
       aria-current={section === name ? "page" : undefined}
       onClick={() => onSelect(name)}
@@ -5452,6 +5593,97 @@ function AppSidebar({ section, onSelect }) {
       <p className="side-label">Apps</p>
       {SIDE_APPS.map(([name, glyph, color]) => row(name, glyph, color))}
     </aside>
+  );
+}
+
+// ── Guided tour of the whole app ──
+// Starts once after sign-in. "Don't show this again" turns it off for good; the Tour button always replays it.
+const TOUR_SEEN_KEY = "creditcrate.tour-seen";
+const TOUR_OFF_KEY = "creditcrate.tour-off";
+
+function tourFlag(key) {
+  try { return localStorage.getItem(key) === "1"; } catch { return false; }
+}
+
+function setTourFlag(key, on) {
+  try { on ? localStorage.setItem(key, "1") : localStorage.removeItem(key); } catch {}
+}
+
+const TOUR_STEPS = [
+  { title: "Welcome to CreditCrate", text: "Everything for producers in one place. This short tour shows you where things are. Press Esc to leave at any time." },
+  { target: ".app-bar-brand", title: "Your home", text: "Click the logo at any time to come back here." },
+  { target: "[data-tour='Home']", title: "Home", text: "An overview of your contacts, packs, searches and campaign results." },
+  { target: "[data-tour='Credits']", title: "Credits", text: "Search an album and see who made it, with the contact details we can find." },
+  { target: "[data-tour='Contacts']", title: "Contacts", text: "Your address book. Import a CSV, add tags, and remove anyone you no longer need." },
+  { target: "[data-tour='Packs']", title: "Packs", text: "Keep your Dropbox and Google Drive sample packs on one shelf, ready for campaigns." },
+  { target: "[data-tour='Inbox']", title: "Inbox", text: "Samples people send you from the last 7 days, with play and download." },
+  { target: "[data-tour='Campaigns']", title: "Campaigns", text: "Write one email, choose who gets it, and send it from your own Gmail. You see who opened and clicked." },
+  { target: "[data-tour='Deal Desk']", title: "Deal Desk", text: "Split sheets, agreements and invoices. Everything is saved in your browser." },
+  { target: "[data-tour='settings']", title: "Settings", text: "Your plan, your Gmail connection and your password." },
+  { target: "[data-tour='status']", title: "Service status", text: "Green means CreditCrate is working normally." },
+  { title: "You’re all set", text: "Reopen this tour anytime with Tour in the top bar." },
+];
+
+function AppTour({ step, onStep, onClose }) {
+  const [rect, setRect] = useState(null);
+  const [hidden, setHidden] = useState(() => tourFlag(TOUR_OFF_KEY));
+  const current = TOUR_STEPS[step];
+  const last = TOUR_STEPS.length - 1;
+
+  // Highlight the step's target, scrolling it into view first
+  useEffect(() => {
+    function measure() {
+      const el = current.target && document.querySelector(current.target);
+      if (el) el.scrollIntoView({ block: "nearest" });
+      setRect(el ? el.getBoundingClientRect() : null);
+    }
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [step]);
+
+  useEffect(() => {
+    const onKey = e => {
+      if (e.key === "Escape") onClose();
+      if (e.key === "ArrowRight" && step < last) onStep(step + 1);
+      if (e.key === "ArrowLeft" && step > 0) onStep(step - 1);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [step]);
+
+  const pad = 8;
+  return (
+    <div className="tour-layer">
+      {rect ? (
+        <div className="tour-spot" style={{ left: rect.left - pad, top: rect.top - pad, width: rect.width + pad * 2, height: rect.height + pad * 2 }} />
+      ) : (
+        <div className="tour-scrim" />
+      )}
+      <div className={`tour-card${rect ? "" : " is-center"}`} role="dialog" aria-modal="true" aria-labelledby="tour-title">
+        <p className="tour-step">{step + 1} of {TOUR_STEPS.length}</p>
+        <h2 id="tour-title" className="tour-title">{current.title}</h2>
+        <p className="tour-text">{current.text}</p>
+        <div className="tour-dots" aria-hidden="true">
+          {TOUR_STEPS.map((_, i) => <span key={i} className={`tour-dot${i === step ? " is-on" : ""}`} />)}
+        </div>
+        <label className="tour-hide">
+          <input
+            type="checkbox"
+            checked={hidden}
+            onChange={e => { setHidden(e.target.checked); setTourFlag(TOUR_OFF_KEY, e.target.checked); }}
+          />
+          Don’t show this tour again
+        </label>
+        <div className="tour-actions">
+          <button type="button" className="back-btn" onClick={onClose}>Skip tour</button>
+          {step > 0 && <button type="button" className="back-btn" onClick={() => onStep(step - 1)}>Back</button>}
+          <button type="button" className="search-btn" onClick={() => (step === last ? onClose() : onStep(step + 1))}>
+            {step === last ? "Finish" : "Next"}
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -6103,6 +6335,8 @@ function App() {
   const [roleFilter, setRoleFilter] = useState(ROLE_FILTERS.includes(initialRole) ? initialRole : "ALL");
   const [token, setToken] = useState(readToken);
   const [section, setSection] = useState(sectionFromHash);
+  const [tour, setTour] = useState(null); // the tour step on screen, or null
+
   const [apiStatus, setApiStatus] = useState("checking"); // checking | online | offline
   const [mailAccount, setMailAccount] = useState(null); // the connected Gmail, once signed in
   const [page, setPage] = useState(() => pageForHash(window.location.hash));
@@ -6145,6 +6379,9 @@ function App() {
 
   // Until Gmail is connected, nothing else is shown
   const gated = Boolean(token && mailAccount && !mailAccount.connected);
+  useEffect(() => {
+    if (token && !gated && !tourFlag(TOUR_SEEN_KEY) && !tourFlag(TOUR_OFF_KEY)) setTour(0);
+  }, [token, gated]);
 
   // 1=search, 2=pick album, 3=credits
   const step = selectedAlbum ? 3 : (searchResults || loading) ? 2 : 1;
@@ -6319,9 +6556,10 @@ function App() {
             CreditCrate
           </a>
           <div className="app-bar-right">
-            <a className="app-bar-pill" href="settings.html">Settings</a>
+            <button type="button" className="app-bar-pill" onClick={() => setTour(0)}>Tour</button>
+            <a className="app-bar-pill" href="settings.html" data-tour="settings">Settings</a>
             {isAdmin && <a className="app-bar-pill" href="admin.html">Admin</a>}
-            <span className="app-bar-status" role="status">
+            <span className="app-bar-status" role="status" data-tour="status">
               <span className={`status-dot ${apiStatus}`} aria-hidden="true"></span>
               {apiStatus === "online" ? "Service online" : apiStatus === "offline" ? "Service offline" : "Checking service…"}
             </span>
@@ -6329,6 +6567,13 @@ function App() {
           </div>
         </div>
       </div>
+    )}
+    {token && !gated && tour !== null && (
+      <AppTour
+        step={tour}
+        onStep={setTour}
+        onClose={() => { setTourFlag(TOUR_SEEN_KEY, true); setTour(null); }}
+      />
     )}
     {token && !gated && (
       <AppSidebar
