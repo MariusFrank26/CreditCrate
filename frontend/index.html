@@ -6555,17 +6555,17 @@ function VisualizerTool() {
         sl.fill(0);
         sr.fill(0);
       }
-      level += (target - level) * 0.12;
+      level += (target - level) * 0.07;
       for (let i = 0; i < wave.length; i++) wave[i] += (raw[i] - wave[i]) * 0.3;
       for (let k = 0; k < 64; k++) {
         const to = bins[k * 2] / 255;
-        spec[k] += (to - spec[k]) * (to > spec[k] ? 0.5 : 0.1); // rise fast, fall slowly
+        spec[k] += (to - spec[k]) * (to > spec[k] ? 0.18 : 0.05); // rise and fall smoothly
       }
       // Bass hits kick the scene; the colour drifts toward the next palette when the track is louder than its average
       const bassNow = (bins[0] + bins[1] + bins[2]) / (3 * 255);
-      bassFast += (bassNow - bassFast) * 0.6;
+      bassFast += (bassNow - bassFast) * 0.3;
       bassSlow += (bassNow - bassSlow) * 0.03;
-      kick = Math.min(Math.max(kick * 0.85, (bassFast - bassSlow) * 4), 1);
+      kick = Math.min(Math.max(kick * 0.9, (bassFast - bassSlow) * 4), 1);
       avgLevel += (level - avgLevel) * 0.004;
       drift += (Math.min(Math.max(0.5 + (level - avgLevel) * 8, 0), 1) - drift) * 0.02;
       const names = Object.keys(VIZ_PALETTES);
