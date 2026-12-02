@@ -2558,6 +2558,7 @@
     content: ""; position: absolute; top: 50%; width: 10px; height: 10px; margin-top: -5px;
     background: var(--obsidian); transform: rotate(45deg);
   }
+  .tip.is-below::before { display: none; }
   .tip.is-right::before { left: -5px; }
   .tip.is-left::before { right: -5px; }
   @keyframes tip-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
@@ -2593,10 +2594,10 @@
     font-size: 12px; color: var(--ash); margin-top: 2px; font-family: var(--sans); letter-spacing: 0; text-transform: none;
   }
 
-  /* ── LONG NAMES: wrap to two lines, then fade out, instead of cutting after one ── */
+  /* ── LONG NAMES: wrap to up to three lines before the cut-off ── */
   .history-card .history-name, .pk-card .pk-name {
     white-space: normal; overflow: hidden; line-height: 1.25;
-    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
   }
 
   .ov-tip {
@@ -5723,7 +5724,7 @@ function setTipsFlag(on) {
 
 // Each hint: [what to point at, what it says]
 const APP_TIPS = {
-  Credits: [['input[placeholder^="e.g. Iceman"]', "Type an album or artist here to find its credits."]],
+  Credits: [['input[placeholder^="e.g. Iceman"]', "Type an album or artist here to find its credits.", "below"]],
   Contacts: [[".ios-add", "Add contacts here, or import a CSV."]],
   Packs: [[".ios-add", "Add a pack here, with its Dropbox or Drive link."]],
   "Sample Inbox": [[".imsg-list", "Pick a message here to see its samples."]],
@@ -5755,11 +5756,11 @@ function AppTips({ section }) {
 
   useEffect(() => {
     function measure() {
-      const next = (APP_TIPS[section] || []).flatMap(([selector, text]) => {
+      const next = (APP_TIPS[section] || []).flatMap(([selector, text, side]) => {
         const el = document.querySelector(selector);
         if (!el) return [];
         const r = el.getBoundingClientRect();
-        return [{ text, top: r.top, left: r.left, right: r.right, height: r.height }];
+        return [{ text, side: side || "auto", top: r.top, left: r.left, right: r.right, bottom: r.bottom, height: r.height }];
       });
       const key = JSON.stringify(next);
       setSpots(prev => (JSON.stringify(prev) === key ? prev : next));
@@ -5777,19 +5778,21 @@ function AppTips({ section }) {
     <>
       {spots.map((spot, i) => {
         const width = 220;
-        const spaceRight = window.innerWidth - spot.right;
-        const onRight = spaceRight > width + 24;
         // Keep clear of the sidebar, which sits on the left of wide screens
         const sidebarEdge = window.innerWidth > 900 ? 256 : 12;
+        if (spot.side === "below") {
+          const left = Math.min(Math.max(sidebarEdge, spot.left), window.innerWidth - width - 12);
+          return (
+            <div key={i} className="tip is-below" style={{ left, top: spot.bottom + 12, width }} role="note">
+              {spot.text}
+            </div>
+          );
+        }
+        const onRight = window.innerWidth - spot.right > width + 24;
         const left = onRight ? spot.right + 14 : Math.max(sidebarEdge, spot.left - width - 14);
         const top = Math.max(68, spot.top + spot.height / 2 - 18);
         return (
-          <div
-            key={i}
-            className={`tip ${onRight ? "is-right" : "is-left"}`}
-            style={{ left, top, width }}
-            role="note"
-          >
+          <div key={i} className={`tip ${onRight ? "is-right" : "is-left"}`} style={{ left, top, width }} role="note">
             {spot.text}
           </div>
         );
