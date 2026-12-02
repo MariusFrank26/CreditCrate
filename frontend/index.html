@@ -6172,18 +6172,19 @@ function drawVisualizer(g, st) {
   g.fillText(st.credit ? `PROD. ${st.credit}`.toUpperCase() : "", cx, cy + size * 0.6);
   g.textBaseline = "alphabetic";
 
-  // Loudness of the whole track just above the bottom edge: played part brighter, the rest faint
-  if (st.peaks) {
+  // Loudness of the clip just above the bottom edge, stretched across the full width: played part brighter, the rest faint
+  if (st.peaks && st.total > 0 && st.to > st.from) {
     const N = st.peaks.length, x0 = 90, span = W - 180, base = H - 260, maxH = 140;
-    const doneN = st.total ? (st.now / st.total) * N : 0;
-    for (let i = 0; i < N; i++) {
-      const h = Math.max(st.peaks[i] * maxH, 2);
-      g.fillStyle = `rgba(${P.dot},${i < doneN ? 0.35 : 0.12})`;
-      g.fillRect(x0 + (i / N) * span, base - h / 2, (span / N) * 0.6, h);
+    const i0 = Math.floor((st.from / st.total) * N), i1 = Math.min(N, Math.ceil((st.to / st.total) * N));
+    const count = i1 - i0;
+    const progress = Math.min(Math.max((st.now - st.from) / (st.to - st.from), 0), 1);
+    for (let k = 0; k < count; k++) {
+      const h = Math.max(st.peaks[i0 + k] * maxH, 2);
+      g.fillStyle = `rgba(${P.dot},${k / count < progress ? 0.35 : 0.12})`;
+      g.fillRect(x0 + (k / count) * span, base - h / 2, (span / count) * 0.6, h);
     }
-    const px = x0 + (st.total ? st.now / st.total : 0) * span;
     g.fillStyle = `rgba(${P.accent},0.5)`;
-    g.fillRect(px - 1, base - maxH / 2 - 8, 2, maxH + 16);
+    g.fillRect(x0 + progress * span - 1, base - maxH / 2 - 8, 2, maxH + 16);
   }
 }
 
@@ -6266,7 +6267,7 @@ function VisualizerTool() {
   const stopWatch = useRef(null); // stops playback at the end of the chosen range
   const playheadRef = useRef(null); // the position marker on the waveform
   const live = useRef({});
-  live.current = { title, credit, scene, palette, pal: VIZ_PALETTES[palette], opts, peaks };
+  live.current = { title, credit, scene, palette, pal: VIZ_PALETTES[palette], opts, peaks, clipStart, clipEnd };
 
   // A new track gets a fresh audio element and clears any old export; the clip starts as the whole track
   useEffect(() => {
@@ -6350,6 +6351,8 @@ function VisualizerTool() {
         kick,
         bass: bassFast,
         peaks: live.current.peaks,
+        from: live.current.clipStart,
+        to: live.current.clipEnd,
         title: live.current.title,
         credit: live.current.credit,
         now: a ? a.currentTime : 0,
