@@ -5935,7 +5935,7 @@ const VIZ_PALETTES = {
   Ocean:  { dot: "222,232,245", accent: "100,170,255", bg: ["#1E2D3E", "#0F1822", "#06090E"], swatch: ["#DEE8F5", "#64AAFF"] },
   Orchid: { dot: "240,228,240", accent: "200,140,255", bg: ["#2E2238", "#171120", "#08060C"], swatch: ["#F0E4F0", "#C88CFF"] },
 };
-const VIZ_SCENES = ["Planet", "Black hole", "Pulsar"];
+const VIZ_SCENES = ["Planet", "Black hole", "Pulsar", "Rings", "Scope"];
 const VIZ_LIGHT = [-0.55, -0.6, 0.58]; // key light from the upper left
 const VIZ_MONO = "'JetBrains Mono', 'SF Mono', Menlo, monospace";
 
@@ -6102,6 +6102,51 @@ function vizPulsar(g, st, cx, cy, R) {
   vizSphere(g, st, cx, cy, R * 0.45, t * 2);
 }
 
+// Saturn: a core that pulses with the bass, and rings where each ring shows one band range around its circle
+function vizRings(g, st, cx, cy, R) {
+  const P = st.pal, t = st.angle, tilt = 0.28, N = 240;
+  const rings = [[0, 6], [6, 18], [18, 36], [36, 64]]; // sub-bass, low-mids, high-mids, highs
+  const drawRings = front => {
+    rings.forEach(([lo, hi], gi) => {
+      for (let i = 0; i < N; i++) {
+        const a = (i / N) * Math.PI * 2;
+        const sy = Math.sin(a);
+        if ((sy > 0) !== front) continue;
+        const v = Math.min(1, st.spec[lo + Math.floor((i / N) * (hi - lo))] * st.opts.light);
+        const r = R * (1.3 + gi * 0.3) * (1 + v * 0.08 + Math.sin(a * 5 - t * 3 + gi) * 0.02 * st.opts.shake);
+        const size = 1.5 + v * 5;
+        g.fillStyle = `rgba(${v > 0.5 ? P.accent : P.dot},${Math.min(0.15 + v * 0.8, 1)})`;
+        g.fillRect(cx + Math.cos(a) * r - size / 2, cy + sy * r * tilt - size / 2, size, size);
+      }
+    });
+  };
+  drawRings(false);
+  vizSphere(g, st, cx, cy, R * 0.5, t * 2);
+  drawRings(true);
+}
+
+// Oscilloscope: the waveform as a phosphor trace, each sample plotted against one a little later, on a graticule
+function vizScope(g, st, cx, cy, R) {
+  const P = st.pal, S = R * 2.2, wv = st.wave, n = wv.length, D = 64;
+  const clamp = v => Math.max(-1, Math.min(1, v));
+  g.strokeStyle = `rgba(${P.dot},0.1)`;
+  g.lineWidth = 1;
+  g.strokeRect(cx - S / 2, cy - S / 2, S, S);
+  g.beginPath();
+  g.moveTo(cx - S / 2, cy); g.lineTo(cx + S / 2, cy);
+  g.moveTo(cx, cy - S / 2); g.lineTo(cx, cy + S / 2);
+  g.stroke();
+  g.beginPath();
+  for (let i = 0; i + D < n; i++) {
+    const x = cx + clamp(wv[i] * 3) * S / 2, y = cy + clamp(wv[i + D] * 3) * S / 2;
+    if (i === 0) g.moveTo(x, y);
+    else g.lineTo(x, y);
+  }
+  g.strokeStyle = `rgba(${P.accent},0.12)`; g.lineWidth = 14; g.stroke(); // bloom
+  g.strokeStyle = `rgba(${P.accent},0.5)`; g.lineWidth = 3; g.stroke();
+  g.strokeStyle = `rgba(${P.dot},0.9)`; g.lineWidth = 1.5; g.stroke();
+}
+
 let VIZ_GRAIN = null;
 function vizGrain() {
   if (!VIZ_GRAIN) {
@@ -6153,6 +6198,8 @@ function drawVisualizer(g, st) {
 
   if (st.scene === "Black hole") vizBlackHole(g, st, cx, cy, R);
   else if (st.scene === "Pulsar") vizPulsar(g, st, cx, cy, R);
+  else if (st.scene === "Rings") vizRings(g, st, cx, cy, R);
+  else if (st.scene === "Scope") vizScope(g, st, cx, cy, R);
   else vizPlanet(g, st, cx, cy, R);
 
   // Title and credit sit inside the scene, fitted to the object's width
@@ -6267,7 +6314,7 @@ function VisualizerTool() {
   const stopWatch = useRef(null); // stops playback at the end of the chosen range
   const playheadRef = useRef(null); // the position marker on the waveform
   const live = useRef({});
-  live.current = { title, credit, scene, palette, pal: VIZ_PALETTES[palette], opts, peaks, clipStart, clipEnd };
+  live.current = { title, credit, scene, palette, pal: VIZ_PALETTES[palette], opts, peaks, clipStart, clipEnd, exporting };
 
   // A new track gets a fresh audio element and clears any old export; the clip starts as the whole track
   useEffect(() => {
@@ -6340,6 +6387,8 @@ function VisualizerTool() {
       }
       angle += 0.006 * live.current.opts.motion;
       const a = audioRef.current;
+      // Playback loops inside the clip; export has its own end, so it is left alone
+      if (a && !a.paused && !live.current.exporting && a.currentTime >= live.current.clipEnd) a.currentTime = live.current.clipStart;
       drawVisualizer(g, {
         angle,
         level,
@@ -6410,7 +6459,6 @@ function VisualizerTool() {
     const { from, to } = range();
     connectGraph();
     if (audio.currentTime < from || audio.currentTime >= to) audio.currentTime = from;
-    watchEnd(audio, to, () => setPlaying(false));
     audio.play().then(() => setPlaying(true)).catch(() => setStatus("This browser would not play the file."));
   }
 
