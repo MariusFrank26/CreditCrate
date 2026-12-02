@@ -6052,7 +6052,7 @@ function vizBlackHole(g, st, cx, cy, R) {
   g.strokeStyle = `rgba(${P.accent},0.5)`;
   g.lineWidth = 3;
   g.beginPath();
-  g.ellipse(cx, cy, R * 1.35, R * 1.7, 0, Math.PI * 1.08, Math.PI * 1.92);
+  g.ellipse(cx, cy, R * 1.2, R * 1.5, 0, Math.PI * 1.08, Math.PI * 1.92);
   g.stroke();
 }
 
@@ -6067,7 +6067,7 @@ function vizRings(g, st, cx, cy, R) {
         const sy = Math.sin(a);
         if ((sy > 0) !== front) continue;
         const v = Math.min(1, st.spec[lo + Math.floor((i / N) * (hi - lo))] * st.opts.light);
-        const r = R * (1.3 + gi * 0.3) * (1 + v * 0.08 + Math.sin(a * 5 - t * 3 + gi) * 0.02 * st.opts.shake);
+        const r = R * (0.9 + gi * 0.2) * (1 + v * 0.08 + Math.sin(a * 5 - t * 3 + gi) * 0.02 * st.opts.shake);
         const size = 1.5 + v * 5;
         g.fillStyle = `rgba(${v > 0.5 ? P.accent : P.dot},${Math.min(0.15 + v * 0.8, 1)})`;
         g.fillRect(cx + Math.cos(a) * r - size / 2, cy + sy * r * tilt - size / 2, size, size);
@@ -6083,13 +6083,6 @@ function vizRings(g, st, cx, cy, R) {
 function vizScope(g, st, cx, cy, R) {
   const P = st.pal, S = R * 2.2, wv = st.wave, n = wv.length, D = 64;
   const clamp = v => Math.max(-1, Math.min(1, v));
-  g.strokeStyle = `rgba(${P.dot},0.1)`;
-  g.lineWidth = 1;
-  g.strokeRect(cx - S / 2, cy - S / 2, S, S);
-  g.beginPath();
-  g.moveTo(cx - S / 2, cy); g.lineTo(cx + S / 2, cy);
-  g.moveTo(cx, cy - S / 2); g.lineTo(cx, cy + S / 2);
-  g.stroke();
   g.beginPath();
   for (let i = 0; i + D < n; i++) {
     const x = cx + clamp(wv[i] * 3) * S / 2, y = cy + clamp(wv[i + D] * 3) * S / 2;
@@ -6117,7 +6110,7 @@ function vizSpectrum(g, st, cx, cy, R) {
   for (let i = 0; i < 64; i++) {
     const v = Math.min(1, st.spec[i < 32 ? i : 63 - i] * st.opts.light);
     const a = (i / 64) * Math.PI * 2 - Math.PI / 2;
-    const r0 = R * 1.25, r1 = r0 + R * (0.1 + v * 1.1);
+    const r0 = R * 0.9, r1 = r0 + R * (0.06 + v * 0.55);
     g.strokeStyle = `rgba(${v > 0.6 ? P.accent : P.dot},${0.2 + v * 0.7})`;
     g.beginPath();
     g.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
@@ -6146,7 +6139,7 @@ function vizWaveform(g, st) {
   const P = st.pal, x0 = 90, span = 900, cols = 120, cw = span / cols, mid = 1920 * 0.5;
   VIZ_HISTORY.forEach((col, c) => {
     const x = x0 + (cols - VIZ_HISTORY.length + c) * cw;
-    const h = Math.max(2, Math.min(1, col.level * 2.5) * 560);
+    const h = Math.max(2, Math.min(1, col.level * 2.5) * 420);
     g.fillStyle = `rgba(${P.dot},${Math.min(1, 0.25 + col.level * 2)})`;
     g.fillRect(x, mid - h, cw * 0.6, h * 2);
   });
@@ -6154,7 +6147,7 @@ function vizWaveform(g, st) {
 
 // Loudness: a level meter in dB with a peak hold
 function vizLoudness(g, st, cx) {
-  const P = st.pal, top = 1920 * 0.2, bot = 1920 * 0.8, x = cx - 70, w = 140;
+  const P = st.pal, top = 1920 * 0.28, bot = 1920 * 0.72, x = cx - 70, w = 140;
   const db = st.db == null ? -60 : Math.max(-60, st.db);
   const y = v => bot - ((v + 60) / 60) * (bot - top);
   VIZ_PEAK = Math.max(db, VIZ_PEAK - 0.4);
@@ -6172,7 +6165,7 @@ function vizLoudness(g, st, cx) {
 
 // VU: a needle over a dB arc, pivoting below the centre
 function vizVU(g, st, cx, cy, R) {
-  const P = st.pal, px = cx, py = 1920 * 0.72, rad = R * 2.6;
+  const P = st.pal, px = cx, py = 1920 * 0.72, rad = R * 1.5;
   const db = st.db == null ? -60 : Math.max(-60, st.db);
   const angle = v => -Math.PI / 2 + (-0.55 + ((Math.min(Math.max(v, -20), 3) + 20) / 23) * 1.1);
   g.strokeStyle = `rgba(${P.dot},0.35)`;
@@ -6202,7 +6195,7 @@ function vizVU(g, st, cx, cy, R) {
 
 // Stereometer: left and right samples turned 45 degrees, so mono sits on the vertical and width spreads sideways
 function vizStereo(g, st, cx, cy, R) {
-  const P = st.pal, sc = R * 2.4, clamp = v => Math.max(-1, Math.min(1, v));
+  const P = st.pal, sc = 900, clamp = v => Math.max(-1, Math.min(1, v));
   g.strokeStyle = `rgba(${P.dot},0.12)`;
   g.lineWidth = 1;
   g.beginPath();
@@ -6230,18 +6223,112 @@ function vizGrain() {
   return VIZ_GRAIN;
 }
 
-function drawVisualizer(g, st) {
-  const W = 1080, H = 1920, P = st.pal, t = st.angle;
-  const cx = W / 2, cy = H * 0.5, R = 290 * st.opts.size * (1 + st.level * 0.03 * st.opts.shake + st.bass * 0.04 * st.opts.shake + st.kick * 0.09 * st.opts.shake);
-
-  vizRecord(st);
-
-  // Backdrop: vignette, drifting colour haze, film grain
-  const bg = g.createRadialGradient(W / 2, H * 0.4, 0, W / 2, H * 0.4, H * 0.75);
-  bg.addColorStop(0, P.bg[0]);
-  bg.addColorStop(0.45, P.bg[1]);
-  bg.addColorStop(1, P.bg[2]);
-  g.fillStyle = bg;
+// Backgrounds: the look behind everything, picked by the Background option
+const VIZ_BACKGROUNDS = ["Gradient", "Solid", "Stars", "Grid", "Scanlines", "Topographic", "Blueprint", "Film grain", "Vinyl", "Plasma"];
+const VIZ_STARS = Array.from({ length: 320 }, () => ({ x: Math.random(), y: Math.random(), z: Math.random(), tw: Math.random() * 6.28 }));
+function vizBackdrop(g, st, W, H) {
+  const P = st.pal, t = st.angle;
+  g.fillStyle = P.bg[2];
+  g.fillRect(0, 0, W, H);
+  if (st.bg === "Solid") return;
+  if (st.bg === "Stars") {
+    for (const s of VIZ_STARS) {
+      const y = ((s.y - t * 0.02 * (0.3 + s.z)) % 1 + 1) % 1;
+      const a = (0.2 + s.z * 0.6) * (0.6 + 0.4 * Math.sin(s.tw + t * 2));
+      const size = 1 + s.z * 2.5;
+      g.fillStyle = `rgba(${P.dot},${a})`;
+      g.fillRect(s.x * W, y * H, size, size);
+    }
+    return;
+  }
+  if (st.bg === "Grid") {
+    const step = 90, off = (t * 40) % step;
+    g.strokeStyle = `rgba(${P.dot},${0.07 + st.kick * 0.15})`;
+    g.lineWidth = 1.5;
+    g.beginPath();
+    for (let x = -off; x < W; x += step) { g.moveTo(x, 0); g.lineTo(x, H); }
+    for (let y = off; y < H; y += step) { g.moveTo(0, y); g.lineTo(W, y); }
+    g.stroke();
+    return;
+  }
+  if (st.bg === "Scanlines") {
+    g.fillStyle = `rgba(${P.accent},${0.04 + st.level * 0.12})`;
+    g.fillRect(0, 0, W, H);
+    g.fillStyle = "rgba(0,0,0,0.35)";
+    for (let y = 0; y < H; y += 6) g.fillRect(0, y, W, 3);
+    return;
+  }
+  if (st.bg === "Topographic") {
+    g.strokeStyle = `rgba(${P.dot},0.12)`;
+    g.lineWidth = 1.5;
+    for (let k = -2; k < 60; k++) {
+      const base = k * 40 + ((t * 30) % 40);
+      g.beginPath();
+      for (let x = 0; x <= W; x += 12) {
+        const y = base + Math.sin(x * 0.008 + t + k * 0.3) * (18 + st.kick * 40) + Math.sin(x * 0.02 - k) * 8;
+        if (x === 0) g.moveTo(x, y);
+        else g.lineTo(x, y);
+      }
+      g.stroke();
+    }
+    return;
+  }
+  if (st.bg === "Blueprint") {
+    for (const [step, a] of [[30, 0.05], [150, 0.14]]) {
+      g.strokeStyle = `rgba(${P.dot},${a})`;
+      g.lineWidth = step === 150 ? 2 : 1;
+      g.beginPath();
+      for (let x = 0; x <= W; x += step) { g.moveTo(x, 0); g.lineTo(x, H); }
+      for (let y = 0; y <= H; y += step) { g.moveTo(0, y); g.lineTo(W, y); }
+      g.stroke();
+    }
+    g.font = `500 24px ${VIZ_MONO}`;
+    g.fillStyle = `rgba(${P.accent},0.7)`;
+    g.textAlign = "left";
+    g.fillText("SHEET 01 / SCALE 1:1", 60, 60);
+    g.textAlign = "right";
+    g.fillText("REV A", W - 60, 60);
+    return;
+  }
+  if (st.bg === "Film grain") {
+    g.fillStyle = `rgba(${P.dot},${Math.min(1, 0.05 + st.level * 0.25)})`;
+    for (let i = 0; i < 500; i++) g.fillRect(Math.random() * W, Math.random() * H, 2 + Math.random() * 3, 2 + Math.random() * 3);
+    return;
+  }
+  if (st.bg === "Vinyl") {
+    const cx = W / 2, cy = H / 2;
+    g.lineWidth = 2;
+    for (let r = 120; r < 1100; r += 16) {
+      g.strokeStyle = `rgba(${P.dot},${r % 64 < 16 ? 0.1 : 0.04})`;
+      g.beginPath();
+      g.arc(cx, cy, r, 0, Math.PI * 2);
+      g.stroke();
+    }
+    g.strokeStyle = `rgba(${P.accent},${Math.min(1, 0.3 + st.level)})`;
+    g.lineWidth = 6;
+    g.beginPath();
+    g.arc(cx, cy, 700, t * 3, t * 3 + 0.8); // a highlight that turns with the record
+    g.stroke();
+    return;
+  }
+  if (st.bg === "Plasma") {
+    const blobs = [[0.3, 0.3, P.accent], [0.7, 0.5, P.dot], [0.45, 0.75, P.accent], [0.6, 0.2, P.dot]];
+    blobs.forEach(([fx, fy, col], i) => {
+      const x = W * (fx + 0.15 * Math.sin(t * 0.7 + i)), y = H * (fy + 0.12 * Math.cos(t * 0.5 + i * 2));
+      const blob = g.createRadialGradient(x, y, 0, x, y, 500 + st.bass * 400);
+      blob.addColorStop(0, `rgba(${col},${0.25 + st.bass * 0.3})`);
+      blob.addColorStop(1, `rgba(${col},0)`);
+      g.fillStyle = blob;
+      g.fillRect(0, 0, W, H);
+    });
+    return;
+  }
+  // Gradient: a vignette and a drifting colour haze
+  const grad = g.createRadialGradient(W / 2, H * 0.4, 0, W / 2, H * 0.4, H * 0.75);
+  grad.addColorStop(0, P.bg[0]);
+  grad.addColorStop(0.45, P.bg[1]);
+  grad.addColorStop(1, P.bg[2]);
+  g.fillStyle = grad;
   g.fillRect(0, 0, W, H);
   for (let i = 0; i < 3; i++) {
     const nx = W * (0.3 + 0.2 * i + 0.1 * Math.sin(t * 0.7 + i));
@@ -6252,6 +6339,41 @@ function drawVisualizer(g, st) {
     g.fillStyle = haze;
     g.fillRect(0, 0, W, H);
   }
+}
+
+// Frame: a square graticule with corner brackets, around which every scene sits
+function vizFrame(g, st, cx, cy) {
+  const P = st.pal, h = 450, c = 40;
+  g.strokeStyle = `rgba(${P.dot},0.12)`;
+  g.lineWidth = 1;
+  g.strokeRect(cx - h, cy - h, h * 2, h * 2);
+  g.beginPath();
+  g.moveTo(cx - h, cy); g.lineTo(cx + h, cy);
+  g.moveTo(cx, cy - h); g.lineTo(cx, cy + h);
+  for (let k = -4; k <= 4; k++) {
+    const o = k * 90;
+    g.moveTo(cx + o, cy - 10); g.lineTo(cx + o, cy + 10);
+    g.moveTo(cx - 10, cy + o); g.lineTo(cx + 10, cy + o);
+  }
+  g.stroke();
+  g.strokeStyle = `rgba(${P.accent},0.6)`;
+  g.lineWidth = 3;
+  g.beginPath();
+  for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+    const x = cx + sx * h, y = cy + sy * h;
+    g.moveTo(x - sx * c, y); g.lineTo(x, y); g.lineTo(x, y - sy * c);
+  }
+  g.stroke();
+}
+
+function drawVisualizer(g, st) {
+  const W = 1080, H = 1920, P = st.pal, t = st.angle;
+  const cx = W / 2, cy = H * 0.5, R = 290 * st.opts.size * (1 + st.level * 0.03 * st.opts.shake + st.bass * 0.04 * st.opts.shake + st.kick * 0.09 * st.opts.shake);
+
+  vizRecord(st);
+
+  // Backdrop: the chosen style, then film grain
+  vizBackdrop(g, st, W, H);
   g.globalAlpha = st.opts.grain;
   g.drawImage(vizGrain(), 0, 0);
   g.globalAlpha = 1;
@@ -6268,6 +6390,7 @@ function drawVisualizer(g, st) {
     g.fillRect(d.x * W, y * H, size, size);
   }
 
+  vizFrame(g, st, cx, cy);
   const draw = { "Black hole": vizBlackHole, Rings: vizRings, Scope: vizScope, Spectrum: vizSpectrum, Spectrogram: vizSpectrogram, Waveform: vizWaveform, Loudness: vizLoudness, VU: vizVU, Stereometer: vizStereo }[st.scene] || vizBlackHole;
   draw(g, st, cx, cy, R);
 
@@ -6367,6 +6490,7 @@ function VisualizerTool() {
   const [playing, setPlaying] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [download, setDownload] = useState(null);
+  const [bg, setBg] = useState("Gradient");
   const [peaks, setPeaks] = useState(null); // loudness per slice of the whole track, 0 to 1
   const [status, setStatus] = useState("Choose an MP3 or WAV to start.");
   const canvasRef = useRef(null);
@@ -6375,7 +6499,7 @@ function VisualizerTool() {
   const stopWatch = useRef(null); // stops playback at the end of the chosen range
   const playheadRef = useRef(null); // the position marker on the waveform
   const live = useRef({});
-  live.current = { title, credit, scene, palette, pal: VIZ_PALETTES[palette], opts, peaks, clipStart, clipEnd, exporting };
+  live.current = { title, credit, scene, palette, pal: VIZ_PALETTES[palette], opts, peaks, clipStart, clipEnd, exporting, bg };
 
   // A new track gets a fresh audio element and clears any old export; the clip starts as the whole track
   useEffect(() => {
@@ -6467,6 +6591,7 @@ function VisualizerTool() {
         bass: bassFast,
         peaks: live.current.peaks,
         stereoL: sl,
+        bg: live.current.bg,
         stereoR: sr,
         from: live.current.clipStart,
         to: live.current.clipEnd,
@@ -6592,6 +6717,7 @@ function VisualizerTool() {
     const pick = list => list[Math.floor(Math.random() * list.length)];
     setScene(pick(VIZ_SCENES));
     setPalette(pick(Object.keys(VIZ_PALETTES)));
+    setBg(pick(VIZ_BACKGROUNDS));
     const next = {};
     for (const [key, , min, max, step] of VIZ_TUNES) {
       next[key] = +(min + Math.round((Math.random() * (max - min)) / step) * step).toFixed(2);
@@ -6675,6 +6801,14 @@ function VisualizerTool() {
           <input type="text" value={credit} maxLength={40} placeholder="Your name" onChange={e => setCredit(e.target.value)} />
         </label>
         <button type="button" className="back-btn viz-reset" onClick={randomizeLook}>Randomize</button>
+        <div className="viz-field">
+          <span>Background</span>
+          <div className="viz-chips">
+            {VIZ_BACKGROUNDS.map(name => (
+              <button key={name} type="button" className="viz-chip" aria-pressed={bg === name} onClick={() => setBg(name)}>{name}</button>
+            ))}
+          </div>
+        </div>
         <div className="viz-field">
           <span>Scene</span>
           <div className="viz-chips">
