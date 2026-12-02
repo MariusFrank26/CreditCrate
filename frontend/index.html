@@ -21,7 +21,7 @@
 <link rel="icon" type="image/svg+xml" href="logo.svg" />
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&family=JetBrains+Mono:wght@400;500&family=Michroma&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&family=JetBrains+Mono:wght@400;500&family=Orbitron:wght@500;700&display=swap" rel="stylesheet">
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -2620,6 +2620,21 @@
   .viz-chip[aria-pressed="true"] { background: var(--paper, #fff); color: var(--void, #000); }
   .viz-swatch { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 8px; }
   .viz-range { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .viz-slider-labels { display: flex; justify-content: space-between; margin-bottom: 4px; font-family: 'JetBrains Mono', 'SF Mono', Menlo, monospace; font-size: 13px; color: var(--fog); }
+  .viz-slider-track { position: relative; height: 28px; margin-top: 4px; }
+  .viz-slider-track::before { content: ""; position: absolute; left: 0; right: 0; top: 12px; height: 4px; border-radius: 2px; background: rgba(255,255,255,0.15); }
+  .viz-slider-fill { position: absolute; top: 12px; height: 4px; border-radius: 2px; background: var(--paper, #fff); }
+  .viz-slider-track input[type="range"] { position: absolute; left: 0; top: 0; width: 100%; height: 28px; margin: 0; background: none; -webkit-appearance: none; appearance: none; pointer-events: none; }
+  .viz-slider-track input[type="range"]::-webkit-slider-runnable-track { height: 28px; background: transparent; }
+  .viz-slider-track input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; pointer-events: auto; width: 28px; height: 28px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,0.5); cursor: pointer; }
+  .viz-slider-track input[type="range"]::-moz-range-track { height: 28px; background: transparent; }
+  .viz-slider-track input[type="range"]::-moz-range-thumb { pointer-events: auto; width: 28px; height: 28px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,0.5); cursor: pointer; }
+  .viz-slider-track input[type="range"]:disabled { opacity: 0.4; }
+  .viz-tunes { display: flex; flex-direction: column; gap: 14px; }
+  .viz-tune { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--fog); }
+  .viz-tune-head { display: flex; justify-content: space-between; font-family: 'JetBrains Mono', 'SF Mono', Menlo, monospace; }
+  .viz-tune input[type="range"] { width: 100%; accent-color: var(--paper, #fff); }
+  .viz-reset { align-self: flex-start; margin-top: 4px; }
 </style>
 <link rel="stylesheet" href="ios.css" />
 </head>
@@ -5971,19 +5986,18 @@ function vizDebris(g, st, cx, cy, R, tilt, front) {
   g.save();
   g.translate(cx, cy);
   g.rotate(bh ? -0.25 : -0.28);
-  for (let i = 0; i < VIZ_DEBRIS.length; i++) {
-    const d = VIZ_DEBRIS[i];
+  for (const d of VIZ_DEBRIS) {
     const speed = bh ? 1.2 / Math.pow(d.r, 1.5) : 0.25; // inner matter turns faster
     const a = d.ph + t * speed * d.sp;
     const sy = Math.sin(a);
     if ((sy > 0) !== front) continue;
-    const rx = R * d.r, ry = rx * tilt;
+    const rx = R * d.r * st.opts.orbit, ry = rx * tilt;
     const x = Math.cos(a) * rx, y = sy * ry;
-    const v = (st.bins[(i % 64) * 2] || 0) / 255;
+    const v = Math.min(1, st.spec[Math.floor((d.ph / 6.283) * 64) % 64] * st.opts.light); // each dot listens to one band
     const bright = bh ? 0.55 + 0.45 * Math.cos(a) : 1; // brighter on the side moving toward us
-    const size = 1.2 + d.j * 2.4 + v * 4;
-    const alpha = (0.2 + 0.6 * bright) * (0.4 + v * 0.8);
-    g.fillStyle = `rgba(${d.tint > 0.85 ? P.accent : P.dot},${alpha})`;
+    const size = 1.2 + d.j * 2 + v * 6;
+    const alpha = Math.min((0.15 + 0.5 * bright) * (0.35 + v * 0.9), 1);
+    g.fillStyle = `rgba(${d.tint > 0.85 || v > 0.6 ? P.accent : P.dot},${alpha})`;
     g.fillRect(x - size / 2, y - size / 2, size, size);
   }
   g.restore();
@@ -5998,7 +6012,7 @@ function vizWave(g, st, cx, cy, rx, ry, amp, rot) {
   g.beginPath();
   for (let i = 0; i <= N; i++) {
     const a = (i / N) * Math.PI * 2;
-    const k = 1 + st.wave[(i * 2) % n] * amp;
+    const k = 1 + st.wave[(i * 2) % n] * amp * st.opts.shake;
     const x = Math.cos(a) * rx * k, y = Math.sin(a) * ry * k;
     if (i === 0) g.moveTo(x, y);
     else g.lineTo(x, y);
@@ -6009,41 +6023,22 @@ function vizWave(g, st, cx, cy, rx, ry, amp, rot) {
 }
 
 function vizPlanet(g, st, cx, cy, R) {
-  const P = st.pal, t = st.angle;
+  const P = st.pal;
   const halo = g.createRadialGradient(cx, cy, R * 0.9, cx, cy, R * 1.9);
-  halo.addColorStop(0, `rgba(${P.accent},0.28)`);
+  halo.addColorStop(0, `rgba(${P.accent},${Math.min(0.28 * st.opts.glow, 1)})`);
   halo.addColorStop(1, `rgba(${P.accent},0)`);
   g.fillStyle = halo;
   g.fillRect(cx - R * 2, cy - R * 2, R * 4, R * 4);
   vizDebris(g, st, cx, cy, R, 0.32, false);
-  vizSphere(g, st, cx, cy, R, t);
+  vizSphere(g, st, cx, cy, R, st.angle);
   vizDebris(g, st, cx, cy, R, 0.32, true);
-  // The orbit is the waveform itself
-  g.strokeStyle = `rgba(${P.accent},0.9)`;
-  g.lineWidth = 3;
-  vizWave(g, st, cx, cy, R * 1.75, R * 0.55, 0.22, -0.28);
-  // Spectrum blocks ride the same loop
-  g.save();
-  g.translate(cx, cy);
-  g.rotate(-0.28);
-  const rx = R * 1.75, ry = R * 0.55;
-  const N = 32;
-  for (let i = 0; i < N; i++) {
-    const v = (st.bins[i * 2] || 0) / 255;
-    const a = (i / N) * Math.PI * 2 + t * 0.3;
-    const ex = Math.cos(a) * rx, ey = Math.sin(a) * ry;
-    const len = 6 + v * 40;
-    g.fillStyle = v > 0.6 ? `rgb(${P.dot})` : `rgba(${P.dot},${0.25 + v * 0.6})`;
-    g.fillRect(ex - len / 2, ey - 4, len, 8);
-  }
-  g.restore();
 }
 
 function vizBlackHole(g, st, cx, cy, R) {
   const P = st.pal;
   const halo = g.createRadialGradient(cx, cy, R * 0.9, cx, cy, R * 3.4);
-  halo.addColorStop(0, `rgba(${P.accent},${0.35 + st.level * 0.3})`);
-  halo.addColorStop(0.3, `rgba(${P.accent},0.09)`);
+  halo.addColorStop(0, `rgba(${P.accent},${Math.min((0.35 + st.level * 0.3) * st.opts.glow, 1)})`);
+  halo.addColorStop(0.3, `rgba(${P.accent},${Math.min(0.09 * st.opts.glow, 1)})`);
   halo.addColorStop(1, `rgba(${P.accent},0)`);
   g.fillStyle = halo;
   g.fillRect(cx - R * 3.4, cy - R * 3.4, R * 6.8, R * 6.8);
@@ -6105,9 +6100,22 @@ function vizPulsar(g, st, cx, cy, R) {
   vizSphere(g, st, cx, cy, R * 0.45, t * 2);
 }
 
+let VIZ_GRAIN = null;
+function vizGrain() {
+  if (!VIZ_GRAIN) {
+    VIZ_GRAIN = document.createElement("canvas");
+    VIZ_GRAIN.width = 1080;
+    VIZ_GRAIN.height = 1920;
+    const gg = VIZ_GRAIN.getContext("2d");
+    gg.fillStyle = "rgba(255,255,255,0.05)";
+    for (let i = 0; i < 1200; i++) gg.fillRect(Math.random() * 1080, Math.random() * 1920, 2, 2);
+  }
+  return VIZ_GRAIN;
+}
+
 function drawVisualizer(g, st) {
   const W = 1080, H = 1920, P = st.pal, t = st.angle;
-  const cx = W / 2, cy = H * 0.5, R = 290 * (1 + st.level * 0.05);
+  const cx = W / 2, cy = H * 0.5, R = 290 * st.opts.size * (1 + st.level * 0.03 * st.opts.shake);
 
   // Backdrop: vignette, drifting colour haze, film grain
   const bg = g.createRadialGradient(W / 2, H * 0.4, 0, W / 2, H * 0.4, H * 0.75);
@@ -6125,15 +6133,19 @@ function drawVisualizer(g, st) {
     g.fillStyle = haze;
     g.fillRect(0, 0, W, H);
   }
-  g.fillStyle = "rgba(255,255,255,0.05)";
-  for (let i = 0; i < 1200; i++) g.fillRect(Math.random() * W, Math.random() * H, 2, 2);
+  g.globalAlpha = st.opts.grain;
+  g.drawImage(vizGrain(), 0, 0);
+  g.globalAlpha = 1;
 
-  // Dust drifting past, nearer specks moving faster and larger
-  for (const d of VIZ_DUST) {
+  // Dust drifting past; each speck listens to one band and lights up with it
+  const dustN = Math.round(VIZ_DUST.length * st.opts.dust);
+  for (let di = 0; di < dustN; di++) {
+    const d = VIZ_DUST[di];
     const y = ((d.y - t * 0.01 * (0.4 + d.z)) % 1 + 1) % 1;
-    const size = 1 + d.z * 3.5;
-    const a = (0.12 + d.z * 0.5) * (0.5 + 0.5 * Math.sin(d.tw + t * 3)) * (0.6 + st.level);
-    g.fillStyle = `rgba(${d.tint > 0.8 ? P.accent : P.dot},${a})`;
+    const v = Math.min(1, st.spec[Math.floor(d.x * 64) % 64] * st.opts.light);
+    const size = 1 + d.z * 3.5 + v * 4;
+    const a = (0.12 + d.z * 0.4) * (0.5 + 0.5 * Math.sin(d.tw + t * 3)) + v * 0.6;
+    g.fillStyle = `rgba(${d.tint > 0.8 || v > 0.6 ? P.accent : P.dot},${Math.min(a, 1)})`;
     g.fillRect(d.x * W, y * H, size, size);
   }
 
@@ -6141,22 +6153,16 @@ function drawVisualizer(g, st) {
   else if (st.scene === "Pulsar") vizPulsar(g, st, cx, cy, R);
   else vizPlanet(g, st, cx, cy, R);
 
-  // Top right: length
-  g.textAlign = "right";
-  g.fillStyle = `rgb(${P.dot})`;
-  g.font = `500 40px ${VIZ_MONO}`;
-  g.fillText(st.total ? vizClock(st.total, false) : "", W - 80, 130);
-
   // Title and credit sit inside the scene, fitted to the object's width
   const title = (st.title || "UNTITLED").toUpperCase();
   g.textAlign = "center";
   g.textBaseline = "middle";
-  let size = 120;
-  g.font = `400 ${size}px Michroma, sans-serif`;
-  const maxW = R * 2.6;
+  let size = 54;
+  g.font = `700 ${size}px Orbitron, sans-serif`;
+  const maxW = R * 1.8;
   const w = g.measureText(title).width;
-  if (w > maxW) size = Math.max(40, Math.floor(size * maxW / w));
-  g.font = `400 ${size}px Michroma, sans-serif`;
+  if (w > maxW) size = Math.max(20, Math.floor(size * maxW / w));
+  g.font = `700 ${size}px Orbitron, sans-serif`;
   g.fillStyle = `rgba(${P.dot},0.95)`;
   g.fillText(title, cx, cy - size * 0.1);
   g.font = `500 34px ${VIZ_MONO}`;
@@ -6164,17 +6170,28 @@ function drawVisualizer(g, st) {
   g.fillText(st.credit ? `PROD. ${st.credit}`.toUpperCase() : "", cx, cy + size * 0.6);
   g.textBaseline = "alphabetic";
 
-  // Bottom: timestamp, progress and level
-  g.textAlign = "left";
-  g.font = `500 40px ${VIZ_MONO}`;
-  g.fillText(vizClock(st.now, true), 80, H - 130);
-  const barX = 330, barW = 430, barY = H - 146;
-  g.fillStyle = `rgba(${P.accent},0.35)`;
-  g.fillRect(barX, barY, barW, 6);
-  g.fillStyle = `rgb(${P.dot})`;
-  g.fillRect(barX, barY, st.total ? barW * Math.min(1, st.now / st.total) : 0, 6);
-  g.textAlign = "right";
-  g.fillText(st.db === null ? "-- dB" : `${st.db.toFixed(1)} dB`, W - 80, H - 130);
+}
+
+const VIZ_DEFAULTS = { size: 1, orbit: 1, shake: 1, spin: 1, glow: 1, dust: 1, grain: 1, light: 1 };
+// key, label, min, max, step
+const VIZ_TUNES = [
+  ["size", "Scene size", 0.6, 1.4, 0.05],
+  ["orbit", "Orbit size", 0.6, 1.6, 0.05],
+  ["shake", "Shake intensity", 0, 2, 0.05],
+  ["spin", "Spin speed", 0, 3, 0.05],
+  ["glow", "Glow", 0, 2, 0.05],
+  ["dust", "Dust amount", 0, 1, 0.05],
+  ["grain", "Grain", 0, 1, 0.05],
+  ["light", "Light response", 0.3, 2, 0.05],
+];
+
+function VizTune({ label, min, max, step, value, onChange }) {
+  return (
+    <label className="viz-tune">
+      <span className="viz-tune-head"><span>{label}</span><span>{value.toFixed(2)}</span></span>
+      <input type="range" min={min} max={max} step={step} value={value} onChange={e => onChange(Number(e.target.value))} />
+    </label>
+  );
 }
 
 function VisualizerTool() {
@@ -6183,9 +6200,10 @@ function VisualizerTool() {
   const [credit, setCredit] = useState("");
   const [scene, setScene] = useState("Planet");
   const [palette, setPalette] = useState("Mono");
-  const [start, setStart] = useState("0");
-  const [length, setLength] = useState("0");
+  const [opts, setOpts] = useState(VIZ_DEFAULTS);
   const [duration, setDuration] = useState(0);
+  const [clipStart, setClipStart] = useState(0);
+  const [clipEnd, setClipEnd] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [download, setDownload] = useState(null);
@@ -6195,13 +6213,17 @@ function VisualizerTool() {
   const graphRef = useRef(null); // { ctx, analyser } for the current track
   const stopWatch = useRef(null); // stops playback at the end of the chosen range
   const live = useRef({});
-  live.current = { title, credit, scene, pal: VIZ_PALETTES[palette] };
+  live.current = { title, credit, scene, pal: VIZ_PALETTES[palette], opts };
 
-  // A new track gets a fresh audio element and clears any old export
+  // A new track gets a fresh audio element and clears any old export; the clip starts as the whole track
   useEffect(() => {
     if (!file) return undefined;
     const audio = new Audio(URL.createObjectURL(file));
-    audio.onloadedmetadata = () => setDuration(audio.duration);
+    audio.onloadedmetadata = () => {
+      setDuration(audio.duration);
+      setClipStart(0);
+      setClipEnd(audio.duration);
+    };
     audio.onended = () => setPlaying(false);
     audioRef.current = audio;
     if (graphRef.current) graphRef.current.ctx.close();
@@ -6214,34 +6236,44 @@ function VisualizerTool() {
     return () => { audio.pause(); URL.revokeObjectURL(audio.src); };
   }, [file]);
 
-  // Draws every frame; the dots, debris and waveform follow the sound when it plays
+  // Draws every frame. The sound is smoothed first, so the dots and waveform glide instead of jittering
   useEffect(() => {
     const g = canvasRef.current.getContext("2d");
     const bins = new Uint8Array(128);
+    const raw = new Float32Array(256);
     const wave = new Float32Array(256);
+    const spec = new Float32Array(64); // 64 bands, each a smoothed level
+    let level = 0;
     let angle = 0;
     let frame = 0;
     const tick = () => {
       frame = requestAnimationFrame(tick);
-      let level = 0;
+      let target = 0;
       if (graphRef.current) {
         const analyser = graphRef.current.analyser;
         analyser.getByteFrequencyData(bins);
-        analyser.getFloatTimeDomainData(wave);
+        analyser.getFloatTimeDomainData(raw);
         let sum = 0;
-        for (const v of wave) sum += v * v;
-        level = Math.sqrt(sum / wave.length);
+        for (const v of raw) sum += v * v;
+        target = Math.sqrt(sum / raw.length);
       } else {
         bins.fill(0);
-        wave.fill(0);
+        raw.fill(0);
       }
-      angle += 0.006 + level * 0.02;
+      level += (target - level) * 0.12;
+      for (let i = 0; i < wave.length; i++) wave[i] += (raw[i] - wave[i]) * 0.3;
+      for (let k = 0; k < 64; k++) {
+        const to = bins[k * 2] / 255;
+        spec[k] += (to - spec[k]) * (to > spec[k] ? 0.5 : 0.1); // rise fast, fall slowly
+      }
+      angle += 0.006 * live.current.opts.spin;
       const a = audioRef.current;
       drawVisualizer(g, {
         angle,
         level,
-        bins,
+        spec,
         wave,
+        opts: live.current.opts,
         scene: live.current.scene,
         pal: live.current.pal,
         title: live.current.title,
@@ -6268,13 +6300,10 @@ function VisualizerTool() {
     return graphRef.current;
   }
 
-  // The part of the track to use: from the start point for the chosen length, or to the end
+  // The part of the track the slider selects
   function range() {
-    const audio = audioRef.current;
-    const total = audio && isFinite(audio.duration) ? audio.duration : 0;
-    const from = Math.min(Math.max(Number(start) || 0, 0), total);
-    const len = Number(length) || 0;
-    const to = len > 0 ? Math.min(total, from + len) : total;
+    const to = Math.min(clipEnd, duration);
+    const from = Math.min(Math.max(clipStart, 0), Math.max(to - 1, 0));
     return { from, to };
   }
 
@@ -6317,7 +6346,7 @@ function VisualizerTool() {
     }
     const { from, to } = range();
     if (to - from < 1) {
-      setStatus("Pick a start and a length that leave at least a second of track.");
+      setStatus("Pick a clip that is at least a second long.");
       return;
     }
     const { ctx, analyser } = connectGraph();
@@ -6351,6 +6380,10 @@ function VisualizerTool() {
     });
   }
 
+  // Start and end handles; the start can't pass the end, and the end can't pass the start
+  const pct = v => (duration ? (v / duration) * 100 : 0);
+  const clipLen = Math.max(clipEnd - clipStart, 0);
+
   return (
     <div className="viz">
       <div className="viz-stage">
@@ -6361,16 +6394,37 @@ function VisualizerTool() {
           Track (MP3 or WAV)
           <input type="file" accept="audio/*" onChange={e => setFile(e.target.files[0] || null)} />
         </label>
-        <p className="viz-note">{duration ? `Track is ${vizClock(duration, false)} long.` : "Choose a track to see its length."}</p>
-        <div className="viz-range">
-          <label className="viz-field">
-            Start (seconds)
-            <input type="number" min="0" step="0.5" value={start} onChange={e => setStart(e.target.value)} />
-          </label>
-          <label className="viz-field">
-            Length (seconds, 0 = to the end)
-            <input type="number" min="0" step="1" value={length} onChange={e => setLength(e.target.value)} />
-          </label>
+        <div className="viz-field">
+          <span>Clip</span>
+          <div className="viz-slider-labels">
+            <span>{vizClock(clipStart, false)}</span>
+            <span>Clip {vizClock(clipLen, false)}</span>
+            <span>{vizClock(clipEnd, false)}</span>
+          </div>
+          <div className="viz-slider-track">
+            <div className="viz-slider-fill" style={{ left: `${pct(clipStart)}%`, width: `${pct(clipEnd) - pct(clipStart)}%` }} />
+            <input
+              type="range"
+              min="0"
+              max={duration || 1}
+              step="0.1"
+              value={clipStart}
+              disabled={!duration}
+              aria-label="Clip start"
+              onChange={e => setClipStart(Math.min(Number(e.target.value), clipEnd - 1))}
+            />
+            <input
+              type="range"
+              min="0"
+              max={duration || 1}
+              step="0.1"
+              value={clipEnd}
+              disabled={!duration}
+              aria-label="Clip end"
+              onChange={e => setClipEnd(Math.max(Number(e.target.value), clipStart + 1))}
+            />
+          </div>
+          <p className="viz-note">{duration ? `Track is ${vizClock(duration, false)} long.` : "Choose a track to set its clip."}</p>
         </div>
         <label className="viz-field">
           Title
@@ -6398,6 +6452,15 @@ function VisualizerTool() {
               </button>
             ))}
           </div>
+        </div>
+        <div className="viz-field">
+          <span>Look</span>
+          <div className="viz-tunes">
+            {VIZ_TUNES.map(([key, label, min, max, step]) => (
+              <VizTune key={key} label={label} min={min} max={max} step={step} value={opts[key]} onChange={v => setOpts(o => ({ ...o, [key]: v }))} />
+            ))}
+          </div>
+          <button type="button" className="back-btn viz-reset" onClick={() => setOpts(VIZ_DEFAULTS)}>Reset look</button>
         </div>
         <div className="viz-actions">
           <button type="button" className="back-btn" disabled={!file || exporting} onClick={togglePlay}>
