@@ -2604,6 +2604,19 @@
     align-self: flex-start; margin-top: 10px; padding: 8px 12px; border-radius: 12px;
     background: var(--obsidian); color: var(--paper); font-size: 13px; line-height: 1.4;
   }
+
+  /* ── VISUALIZER ── */
+  .viz { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 32px; align-items: start; }
+  .viz-canvas { display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; border-radius: 18px; background: #08090a; }
+  .viz-panel { display: flex; flex-direction: column; gap: 20px; }
+  .viz-field { display: flex; flex-direction: column; gap: 8px; font-size: 13px; font-weight: 600; color: var(--fog); }
+  .viz-field input[type="file"] { color: var(--fog); font-size: 14px; }
+  .viz-colors { display: flex; gap: 10px; }
+  .viz-color { width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; }
+  .viz-color[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--void), 0 0 0 4px var(--paper); }
+  .viz-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .viz-note { font-size: 14px; line-height: 1.5; color: var(--fog); }
+  @media (max-width: 760px) { .viz { grid-template-columns: minmax(0, 1fr); } .viz-stage { max-width: 260px; } }
 </style>
 <link rel="stylesheet" href="ios.css" />
 </head>
@@ -5675,7 +5688,8 @@ function OverviewTool({ token, onAuthError, tips }) {
 // The apps as a picture gallery: one app in front, its neighbours peeking in from the sides.
 // Swipe or drag left and right, use the arrow keys, the tabs in the title bar, or the dots.
 // The sidebar apps, in order. Each one is an AppWindow with the same name below.
-const SIDE_APPS = ["Credits", "Contacts", "Packs", "Sample Inbox", "Campaigns", "Deal Desk"];
+const SIDE_APPS = ["Credits", "Contacts", "Packs", "Sample Inbox", "Campaigns", "Deal Desk", "Visualizer"];
+const BETA_APPS = ["Visualizer"];
 const SIDE_ICONS = {
   "Credits": `<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.6"/>`,
   "Contacts": `<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>`,
@@ -5683,6 +5697,7 @@ const SIDE_ICONS = {
   "Sample Inbox": `<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>`,
   "Campaigns": `<path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/>`,
   "Deal Desk": `<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M8 13h8M8 17h5"/>`,
+  "Visualizer": `<circle cx="12" cy="12" r="5"/><ellipse cx="12" cy="12" rx="10" ry="3.5" transform="rotate(-20 12 12)"/>`,
 };
 const SIDE_HOME_ICON = `<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>`;
 
@@ -5699,7 +5714,7 @@ function AppSidebar({ section, onSelect }) {
       <span className="side-icon" aria-hidden="true">
         <svg viewBox="0 0 24 24" dangerouslySetInnerHTML={{ __html: icon }} />
       </span>
-      <span>{name}</span>
+      <span>{name}{BETA_APPS.includes(name) ? " (Beta)" : ""}</span>
     </button>
   );
   return (
@@ -5887,6 +5902,220 @@ function AppTour({ step, onStep, onClose }) {
             {step === last ? "Finish" : "Next"}
           </button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+// ── Visualizer (Beta): a planet with the sound floating around it, drawn and recorded in the browser ──
+const VIZ_COLORS = { Blue: "10,132,255", Mint: "52,199,89", Coral: "255,69,58" };
+
+function drawVisualizer(g, data, angle, title, rgb) {
+  const W = 1080, H = 1920;
+  g.fillStyle = "#08090a";
+  g.fillRect(0, 0, W, H);
+  const cx = W / 2, cy = H * 0.42, R = 260;
+
+  const glow = g.createRadialGradient(cx, cy, R * 0.9, cx, cy, R * 2.4);
+  glow.addColorStop(0, `rgba(${rgb},0.45)`);
+  glow.addColorStop(1, `rgba(${rgb},0)`);
+  g.fillStyle = glow;
+  g.fillRect(0, 0, W, H);
+
+  // The planet: a shaded sphere with bands that drift as it turns
+  g.save();
+  g.beginPath();
+  g.arc(cx, cy, R, 0, Math.PI * 2);
+  g.clip();
+  const shade = g.createRadialGradient(cx - R * 0.35, cy - R * 0.35, R * 0.1, cx, cy, R);
+  shade.addColorStop(0, "#2b3a55");
+  shade.addColorStop(1, "#05060a");
+  g.fillStyle = shade;
+  g.fillRect(cx - R, cy - R, R * 2, R * 2);
+  g.strokeStyle = `rgba(${rgb},0.35)`;
+  g.lineWidth = 7;
+  for (let i = -6; i <= 6; i++) {
+    const offset = Math.sin(angle + i * 0.5) * R * 0.2;
+    g.beginPath();
+    g.ellipse(cx + offset, cy + (i * R) / 6, R * 1.2, 9, 0, 0, Math.PI * 2);
+    g.stroke();
+  }
+  g.restore();
+
+  // The sound: 64 bars around the planet, each one moving with its frequency
+  g.lineCap = "round";
+  for (let i = 0; i < 64; i++) {
+    const v = data[i * 2] / 255;
+    const a = (i / 64) * Math.PI * 2 + angle * 0.5;
+    const r1 = R * 1.22;
+    const r2 = r1 + 20 + v * 240;
+    g.strokeStyle = `rgba(${rgb},${0.35 + v * 0.65})`;
+    g.lineWidth = 9;
+    g.beginPath();
+    g.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
+    g.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2);
+    g.stroke();
+  }
+
+  g.textAlign = "center";
+  g.fillStyle = "#ffffff";
+  g.font = "600 72px Inter, sans-serif";
+  g.fillText(title || "Your track", cx, H * 0.8);
+  g.fillStyle = "#8a8f98";
+  g.font = "400 40px Inter, sans-serif";
+  g.fillText("made with CreditCrate", cx, H * 0.85);
+}
+
+function VisualizerTool() {
+  const [file, setFile] = useState(null);
+  const [title, setTitle] = useState("");
+  const [color, setColor] = useState("Blue");
+  const [playing, setPlaying] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [download, setDownload] = useState(null);
+  const [status, setStatus] = useState("Choose an MP3 or WAV to start.");
+  const canvasRef = useRef(null);
+  const audioRef = useRef(null);
+  const graphRef = useRef(null); // { ctx, analyser } for the current track
+  const live = useRef({});
+  live.current = { title, rgb: VIZ_COLORS[color] };
+
+  // A new track gets a fresh audio element and clears any old export
+  useEffect(() => {
+    if (!file) return undefined;
+    const audio = new Audio(URL.createObjectURL(file));
+    audio.onended = () => setPlaying(false);
+    audioRef.current = audio;
+    if (graphRef.current) graphRef.current.ctx.close();
+    graphRef.current = null;
+    setPlaying(false);
+    setDownload(null);
+    setStatus(`${file.name} is ready. Play it to preview, or export the video.`);
+    return () => { audio.pause(); URL.revokeObjectURL(audio.src); };
+  }, [file]);
+
+  // Draws the planet every frame; the bars follow the sound when it plays
+  useEffect(() => {
+    const g = canvasRef.current.getContext("2d");
+    const data = new Uint8Array(128);
+    let angle = 0;
+    let frame = 0;
+    const tick = () => {
+      frame = requestAnimationFrame(tick);
+      if (graphRef.current) graphRef.current.analyser.getByteFrequencyData(data);
+      else data.fill(0);
+      angle += 0.005;
+      drawVisualizer(g, data, angle, live.current.title, live.current.rgb);
+    };
+    tick();
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
+  function connectGraph() {
+    if (!graphRef.current) {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 256;
+      ctx.createMediaElementSource(audioRef.current).connect(analyser);
+      analyser.connect(ctx.destination);
+      graphRef.current = { ctx, analyser };
+    }
+    if (graphRef.current.ctx.state === "suspended") graphRef.current.ctx.resume();
+    return graphRef.current;
+  }
+
+  function togglePlay() {
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (playing) {
+      audio.pause();
+      setPlaying(false);
+      return;
+    }
+    connectGraph();
+    audio.play().then(() => setPlaying(true)).catch(() => setStatus("This browser would not play the file."));
+  }
+
+  // Plays the track once from the start while recording the planet and the sound
+  function exportVideo() {
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (!window.MediaRecorder) {
+      setStatus("Video export needs a desktop Chrome or Edge browser.");
+      return;
+    }
+    const { ctx, analyser } = connectGraph();
+    const type = MediaRecorder.isTypeSupported("video/mp4") ? "video/mp4" : "video/webm";
+    const ext = type === "video/mp4" ? "mp4" : "webm";
+    const out = ctx.createMediaStreamDestination();
+    analyser.connect(out);
+    const stream = canvasRef.current.captureStream(30);
+    out.stream.getAudioTracks().forEach(track => stream.addTrack(track));
+    const recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 8000000 });
+    const chunks = [];
+    recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+    recorder.onstop = () => {
+      analyser.disconnect(out);
+      setDownload({ url: URL.createObjectURL(new Blob(chunks, { type })), ext });
+      setExporting(false);
+      setPlaying(false);
+      setStatus("Done. Download the video and post it.");
+    };
+    audio.addEventListener("ended", () => { if (recorder.state !== "inactive") recorder.stop(); }, { once: true });
+    audio.currentTime = 0;
+    setExporting(true);
+    setDownload(null);
+    setStatus("Recording in real time, so the video takes as long as the track. Reels allow up to 90 seconds.");
+    recorder.start();
+    audio.play().then(() => setPlaying(true)).catch(() => {
+      if (recorder.state !== "inactive") recorder.stop();
+      setExporting(false);
+      setStatus("This browser would not play the file.");
+    });
+  }
+
+  return (
+    <div className="viz">
+      <div className="viz-stage">
+        <canvas ref={canvasRef} width={1080} height={1920} className="viz-canvas" aria-label="Visualizer preview" />
+      </div>
+      <div className="viz-panel">
+        <label className="viz-field">
+          Track (MP3 or WAV)
+          <input type="file" accept="audio/*" onChange={e => setFile(e.target.files[0] || null)} />
+        </label>
+        <label className="viz-field">
+          Title
+          <input type="text" value={title} maxLength={40} placeholder="Your track name" onChange={e => setTitle(e.target.value)} />
+        </label>
+        <div className="viz-field">
+          <span>Colour</span>
+          <div className="viz-colors">
+            {Object.keys(VIZ_COLORS).map(name => (
+              <button
+                key={name}
+                type="button"
+                className="viz-color"
+                aria-label={name}
+                aria-pressed={color === name}
+                style={{ background: `rgb(${VIZ_COLORS[name]})` }}
+                onClick={() => setColor(name)}
+              />
+            ))}
+          </div>
+        </div>
+        <div className="viz-actions">
+          <button type="button" className="back-btn" disabled={!file || exporting} onClick={togglePlay}>
+            {playing ? "Pause" : "Play"}
+          </button>
+          <button type="button" className="search-btn" disabled={!file || exporting} onClick={exportVideo}>
+            {exporting ? "Recording…" : "Export video"}
+          </button>
+          {download && (
+            <a className="back-btn" href={download.url} download={`${title || "visualizer"}.${download.ext}`}>Download</a>
+          )}
+        </div>
+        <p className="viz-note" role="status">{status}</p>
       </div>
     </div>
   );
@@ -6320,6 +6549,14 @@ const ROADMAP_ITEMS = [
     copy: "See which playlists your songs are on, where they sit in each one, and how their position changes from week to week.",
     points: ["Playlist positions for each release", "Week-to-week movement at a glance", "Follow only the songs you choose"],
   },
+  {
+    id: "visualizer",
+    title: "Visualizer",
+    platforms: "Reels, TikTok and Shorts",
+    status: "Beta",
+    copy: "Turn a track into a vertical video: a rotating planet with your sound floating around it. Still in beta, so expect rough edges.",
+    points: ["Upload an MP3 or WAV", "Pick a colour and a title", "Export a 9:16 video"],
+  },
 ];
 
 // A phone with a small version of the app on it, behind the iOS card
@@ -6404,7 +6641,7 @@ function RoadmapPage() {
       <a className="back-btn features-back" href="#home">← Back to home</a>
       <p className="eyebrow">Roadmap</p>
       <h2 id="roadmap-heading" className="features-title">What's next</h2>
-      <p className="roadmap-lead">Three things we're building next. We'll tell you here when each one is ready to try.</p>
+      <p className="roadmap-lead">Four things we're building next. We'll tell you here when each one is ready to try.</p>
       <div className="roadmap-grid">
         {ROADMAP_ITEMS.map(item => (
           <article key={item.id} className="roadmap-card">
@@ -7065,6 +7302,7 @@ function App() {
         {token && <AppWindow name="Sample Inbox"><InboxTool token={token} onAuthError={() => signOut(SESSION_EXPIRED)} /></AppWindow>}
         {token && <AppWindow name="Campaigns"><CampaignsTool token={token} onAuthError={() => signOut(SESSION_EXPIRED)} /></AppWindow>}
         {token && <AppWindow name="Deal Desk"><DealDeskTool /></AppWindow>}
+        {token && <AppWindow name="Visualizer"><VisualizerTool /></AppWindow>}
         </ShellPane>
         )}
 
