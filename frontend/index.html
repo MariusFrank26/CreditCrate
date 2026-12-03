@@ -6033,7 +6033,7 @@ function vizWave(g, st, cx, cy, rx, ry, amp, rot) {
 function vizBlackHole(g, st, cx, cy, R) {
   const P = st.pal;
   const halo = g.createRadialGradient(cx, cy, R * 0.9, cx, cy, R * 3.4);
-  halo.addColorStop(0, `rgba(${P.accent},${Math.min((0.35 + st.level * 0.15) * st.opts.glow, 1)})`);
+  halo.addColorStop(0, `rgba(${P.accent},${Math.min((0.35 + st.level * 0.3) * st.opts.glow, 1)})`);
   halo.addColorStop(0.3, `rgba(${P.accent},${Math.min(0.09 * st.opts.glow, 1)})`);
   halo.addColorStop(1, `rgba(${P.accent},0)`);
   g.fillStyle = halo;
@@ -6047,7 +6047,7 @@ function vizBlackHole(g, st, cx, cy, R) {
   // The photon ring is the waveform, wrapped around the horizon
   g.strokeStyle = `rgba(${P.dot},${0.6 + st.level * 0.4})`;
   g.lineWidth = 3 + st.level * 3 + st.kick * 3;
-  vizWave(g, st, cx, cy, R * 1.04, R * 1.04, 0.07, 0);
+  vizWave(g, st, cx, cy, R * 1.04, R * 1.04, 0.12, 0);
   // Bent light arcing over the top
   g.strokeStyle = `rgba(${P.accent},0.5)`;
   g.lineWidth = 3;
@@ -6067,8 +6067,8 @@ function vizRings(g, st, cx, cy, R) {
         const sy = Math.sin(a);
         if ((sy > 0) !== front) continue;
         const v = Math.min(1, st.spec[lo + Math.floor((i / N) * (hi - lo))] * st.opts.light);
-        const r = R * (0.9 + gi * 0.2) * (1 + v * 0.04 + Math.sin(a * 5 - t * 3 + gi) * 0.02 * st.opts.shake);
-        const size = 1.5 + v * 5;
+        const r = R * (0.9 + gi * 0.2) * (1 + v * 0.12 + Math.sin(a * 5 - t * 3 + gi) * 0.02 * st.opts.shake);
+        const size = 1.5 + v * 8;
         g.fillStyle = `rgba(${v > 0.5 ? P.accent : P.dot},${Math.min(0.15 + v * 0.8, 1)})`;
         g.fillRect(cx + Math.cos(a) * r - size / 2, cy + sy * r * tilt - size / 2, size, size);
       }
@@ -6164,6 +6164,7 @@ function vizLoudness(g, st, cx) {
 }
 
 // VU: a needle over a dB arc, pivoting below the centre
+let VIZ_VU = -60;
 function vizVU(g, st, cx, cy, R) {
   const P = st.pal, px = cx, py = 1920 * 0.72, rad = R * 1.5;
   const db = st.db == null ? -60 : Math.max(-60, st.db);
@@ -6180,7 +6181,8 @@ function vizVU(g, st, cx, cy, R) {
     const a = angle(mark);
     g.fillText(`${mark}`, px + Math.cos(a) * (rad + 44), py + Math.sin(a) * (rad + 44) + 9);
   }
-  const a = angle(db);
+  VIZ_VU += (db - VIZ_VU) * 0.08; // a VU needle moves slowly, so it isn't snappy
+  const a = angle(VIZ_VU);
   g.strokeStyle = `rgba(${P.accent},0.95)`;
   g.lineWidth = 6;
   g.beginPath();
@@ -6334,7 +6336,7 @@ function vizBackdrop(g, st, W, H) {
     const nx = W * (0.3 + 0.2 * i + 0.1 * Math.sin(t * 0.7 + i));
     const ny = H * (0.3 + 0.25 * Math.cos(t * 0.5 + i * 2));
     const haze = g.createRadialGradient(nx, ny, 0, nx, ny, 620);
-    haze.addColorStop(0, `rgba(${P.accent},0.1)`);
+    haze.addColorStop(0, `rgba(${P.accent},0.04)`);
     haze.addColorStop(1, `rgba(${P.accent},0)`);
     g.fillStyle = haze;
     g.fillRect(0, 0, W, H);
@@ -6368,18 +6370,18 @@ function vizFrame(g, st, cx, cy) {
 
 function drawVisualizer(g, st) {
   const W = 1080, H = 1920, P = st.pal, t = st.angle;
-  const cx = W / 2, cy = H * 0.5, R = 290 * st.opts.size * (1 + st.level * 0.012 * st.opts.shake + st.bass * 0.015 * st.opts.shake + st.kick * 0.035 * st.opts.shake);
+  const cx = W / 2, cy = H * 0.5, R = 290 * (1 + st.level * 0.012 * st.opts.shake + st.bass * 0.015 * st.opts.shake + st.kick * 0.05 * st.opts.shake);
 
   vizRecord(st);
 
   // Backdrop: the chosen style, then film grain
   vizBackdrop(g, st, W, H);
   g.globalAlpha = st.opts.grain;
-  g.drawImage(vizGrain(), 0, 0);
+  if (st.bg !== "Solid") g.drawImage(vizGrain(), 0, 0);
   g.globalAlpha = 1;
 
   // Dust drifting past; each speck listens to one band and lights up with it
-  const dustN = Math.round(VIZ_DUST.length * st.opts.dust);
+  const dustN = st.bg === "Stars" ? Math.round(VIZ_DUST.length * st.opts.dust) : 0;
   for (let di = 0; di < dustN; di++) {
     const d = VIZ_DUST[di];
     const y = ((d.y - t * 0.01 * (0.4 + d.z)) % 1 + 1) % 1;
@@ -6390,6 +6392,10 @@ function drawVisualizer(g, st) {
     g.fillRect(d.x * W, y * H, size, size);
   }
 
+  g.save();
+  g.translate(cx, cy);
+  g.scale(st.opts.size, st.opts.size);
+  g.translate(-cx, -cy);
   vizFrame(g, st, cx, cy);
   const draw = { "Black hole": vizBlackHole, Rings: vizRings, Scope: vizScope, Spectrum: vizSpectrum, Spectrogram: vizSpectrogram, Waveform: vizWaveform, Loudness: vizLoudness, VU: vizVU, Stereometer: vizStereo }[st.scene] || vizBlackHole;
   draw(g, st, cx, cy, R);
@@ -6400,6 +6406,7 @@ function drawVisualizer(g, st) {
   g.fillStyle = glow;
   g.fillRect(0, 0, W, H);
   g.globalCompositeOperation = "source-over";
+  g.restore();
 
   // Title and credit sit just above the loudness strip at the bottom, smaller, so the scene is what you look at
   const title = (st.title || "UNTITLED").toUpperCase();
@@ -6445,7 +6452,7 @@ const VIZ_TUNES = [
 
 // Each slider drives the detailed settings the drawing code reads
 function vizLook(o) {
-  return { size: o.size, orbit: o.size, shake: o.motion, spin: o.motion, glow: o.glow, light: o.glow, dust: o.particles, grain: o.particles };
+  return { size: o.size, orbit: 1, shake: o.motion, spin: o.motion, glow: o.glow, light: o.glow, dust: o.particles, grain: o.particles };
 }
 
 function VizTune({ label, min, max, step, value, onChange }) {
@@ -6556,17 +6563,17 @@ function VisualizerTool() {
         sl.fill(0);
         sr.fill(0);
       }
-      level += (target - level) * 0.07;
+      level += (target - level) * (target > level ? 0.45 : 0.1);
       for (let i = 0; i < wave.length; i++) wave[i] += (raw[i] - wave[i]) * 0.3;
       for (let k = 0; k < 64; k++) {
         const to = bins[k * 2] / 255;
-        spec[k] += (to - spec[k]) * (to > spec[k] ? 0.18 : 0.05); // rise and fall smoothly
+        spec[k] += (to - spec[k]) * (to > spec[k] ? 0.7 : 0.15); // fast attack so hits spike, short release
       }
       // Bass hits kick the scene; the colour drifts toward the next palette when the track is louder than its average
       const bassNow = (bins[0] + bins[1] + bins[2]) / (3 * 255);
-      bassFast += (bassNow - bassFast) * 0.3;
+      bassFast += (bassNow - bassFast) * 0.7;
       bassSlow += (bassNow - bassSlow) * 0.03;
-      kick = Math.min(Math.max(kick * 0.9, (bassFast - bassSlow) * 2.5), 1);
+      kick = Math.min(Math.max(kick * 0.82, (bassFast - bassSlow) * 4), 1);
       const pal = VIZ_PALETTES[live.current.palette];
       if (playheadRef.current && audioRef.current && audioRef.current.duration > 0) {
         playheadRef.current.style.left = `${(audioRef.current.currentTime / audioRef.current.duration) * 100}%`;
