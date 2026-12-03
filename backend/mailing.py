@@ -182,6 +182,8 @@ def init_db():
         """)
         conn.execute("CREATE INDEX IF NOT EXISTS mail_queue_status ON mail_queue (status, id)")
         conn.execute("CREATE TABLE IF NOT EXISTS mail_bounces (owner TEXT, email TEXT, detected_at REAL, PRIMARY KEY (owner, email))")
+        conn.execute("CREATE TABLE IF NOT EXISTS mail_links (code TEXT PRIMARY KEY, kind TEXT, owner TEXT, email TEXT, campaign_id INTEGER, url TEXT, created_at REAL)")
+        conn.execute("CREATE INDEX IF NOT EXISTS mail_links_lookup ON mail_links (kind, owner, email, campaign_id, url)")
         columns = {row[1] for row in conn.execute("PRAGMA table_info(mail_campaigns)")}
         if "track" not in columns:
             conn.execute("ALTER TABLE mail_campaigns ADD COLUMN track INTEGER DEFAULT 1")
@@ -342,9 +344,29 @@ def list_contacts():
 
 # ── Unsubscribe ─────────────────────────────────────────────────────────────
 
+# Short links: a random code stored in mail_links stands in for the long signed token in each email
+CODE_CHARS = "abcdefghijkmnpqrstuvwxyz23456789"
+
+
+def _short_code(kind, owner, email, url=None, campaign_id=None):
+    with _conn() as conn:
+        row = conn.execute(
+            "SELECT code FROM mail_links WHERE kind = ? AND owner = ? AND email = ? AND campaign_id IS ? AND url IS ?",
+            (kind, owner, email, campaign_id, url)).fetchone()
+        if row:
+            return row["code"]
+        while True:
+            code = "".join(secrets.choice(CODE_CHARS) for _ in range(7))
+            if not conn.execute("SELECT 1 FROM mail_links WHERE code = ?", (code,)).fetchone():
+                break
+        conn.execute(
+            "INSERT INTO mail_links (code, kind, owner, email, campaign_id, url, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (code, kind, owner, email, campaign_id, url, time.time()))
+    return code
+
+
 def unsubscribe_link(email, owner):
-    token = _signer.dumps({"unsub": email, "o": owner}, salt="creditcrate-mail-unsub")
-    return f"{PUBLIC_API_URL}/unsubscribe?token={token}"
+    return f"{PUBLIC_API_URL}/u/{_short_code('unsub', owner, email)}"
 
 
 UNSUBSCRIBE_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
@@ -358,15 +380,7 @@ UNSUBSCRIBE_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"
 </main></body></html>"""
 
 
-@bp.route("/api/unsubscribe", methods=["GET", "POST"])
-def unsubscribe():
-    """A link only shows the button. The unsubscribe happens on the POST, which the button or a mail
-    app's one-click unsubscribe sends, so mail scanners that open links cannot unsubscribe anyone."""
-    try:
-        data = _signer.loads(request.args.get("token", ""), salt="creditcrate-mail-unsub")
-        email, owner = data["unsub"], data["o"]
-    except (BadSignature, SignatureExpired, KeyError):
-        return "This unsubscribe link is not valid.", 400
+def _unsubscribe_response(email, owner):
     if request.method == "GET":
         return Response(UNSUBSCRIBE_PAGE.replace("{email}", html.escape(email)), mimetype="text/html")
     with _conn() as conn:
@@ -376,6 +390,40 @@ def unsubscribe():
             (owner, email, time.time(), time.time()),
         )
     return "You have been unsubscribed and will not receive more emails from CreditCrate."
+
+
+@bp.route("/api/u/<code>", methods=["GET", "POST"])
+def short_unsubscribe(code):
+    """A link only shows the button. The unsubscribe happens on the POST, which the button or a mail
+    app's one-click unsubscribe sends, so mail scanners that open links cannot unsubscribe anyone."""
+    with _conn() as conn:
+        row = conn.execute("SELECT owner, email FROM mail_links WHERE code = ? AND kind = 'unsub'", (code,)).fetchone()
+    if not row:
+        return "This unsubscribe link is not valid.", 400
+    return _unsubscribe_response(row["email"], row["owner"])
+
+
+@bp.route("/api/unsubscribe", methods=["GET", "POST"])
+def unsubscribe():
+    """Links sent before short links existed still work."""
+    try:
+        data = _signer.loads(request.args.get("token", ""), salt="creditcrate-mail-unsub")
+        email, owner = data["unsub"], data["o"]
+    except (BadSignature, SignatureExpired, KeyError):
+        return "This unsubscribe link is not valid.", 400
+    return _unsubscribe_response(email, owner)
+
+
+@bp.route("/api/c/<code>", methods=["GET"])
+@bp.route("/api/c/<code>/<slug>", methods=["GET"])
+def short_click(code, slug=None):
+    """The slug after the code is only there so the link reads well, e.g. /api/c/k3m9q2x/drum-kit."""
+    with _conn() as conn:
+        row = conn.execute("SELECT campaign_id, email, url FROM mail_links WHERE code = ? AND kind = 'click'", (code,)).fetchone()
+    if not row or urlparse(row["url"]).scheme not in ("http", "https"):
+        return "This link is not valid.", 404
+    _record_event(row["campaign_id"], row["email"], "click", row["url"])
+    return redirect(row["url"], code=302)
 
 
 # ── Packs (Dropbox and Google Drive links) ──────────────────────────────────
@@ -608,9 +656,10 @@ OPENS_CHART_HOURS = 48  # the opens chart shows the first two days after the fir
 
 
 
-def _track_link(campaign_id, email, url):
-    token = _signer.dumps({"c": campaign_id, "e": email, "u": url}, salt=CLICK_SALT)
-    return f"{PUBLIC_API_URL}/t/c/{token}"
+def _track_link(owner, campaign_id, email, url, pack_name=None):
+    code = _short_code("click", owner, email, url, campaign_id)
+    slug = re.sub(r"[^a-z0-9]+", "-", (pack_name or "").lower()).strip("-")[:60]
+    return f"{PUBLIC_API_URL}/c/{code}/{slug}" if slug else f"{PUBLIC_API_URL}/c/{code}"
 
 
 def _pixel_url(campaign_id, email):
@@ -648,7 +697,7 @@ def fill_variables(text, contact, pack_url):
     return text
 
 
-def _render(campaign, contact, pack_url):
+def _render(campaign, contact, pack_url, pack_name=None):
     """Returns (text, html) for one recipient."""
     campaign_id, email = campaign["id"], contact["email"]
     unsubscribe = unsubscribe_link(email, campaign["owner"])
@@ -663,9 +712,9 @@ def _render(campaign, contact, pack_url):
     def rewrite(match):
         url = match.group(0).rstrip(".,;:!?)")
         trailing = match.group(0)[len(url):]
-        if url.startswith(f"{PUBLIC_API_URL}/unsubscribe"):
+        if url.startswith(f"{PUBLIC_API_URL}/unsubscribe") or url.startswith(f"{PUBLIC_API_URL}/u/"):
             return match.group(0)  # the unsubscribe link itself is never rewritten
-        return _track_link(campaign_id, email, url) + trailing
+        return _track_link(campaign["owner"], campaign_id, email, url, pack_name if url == pack_url else None) + trailing
 
     tracked = TRACK_URL_RE.sub(rewrite, text)
     return tracked, _html_body(tracked, _pixel_url(campaign_id, email))
@@ -1086,7 +1135,7 @@ def send_test():
                            (data.get("campaign_id"), owner)).fetchone()
         if row:
             campaign = dict(row)
-            pack = conn.execute("SELECT url FROM mail_packs WHERE id = ? AND owner = ?", (row["pack_id"], owner)).fetchone() \
+            pack = conn.execute("SELECT name, url FROM mail_packs WHERE id = ? AND owner = ?", (row["pack_id"], owner)).fetchone() \
                 if row["pack_id"] else None
     if not campaign:
         return jsonify({"error": "Campaign not found."}), 404
@@ -1097,7 +1146,7 @@ def send_test():
     try:
         app_password = gmail.decrypt_password(encrypted)
         me = {"email": address, "name": "Test"}
-        text, html_body = _render(campaign, me, pack["url"] if pack else None)
+        text, html_body = _render(campaign, me, pack["url"] if pack else None, pack["name"] if pack else None)
         with gmail.Sender(address, app_password) as sender:
             sender.send(address, "[Test] " + fill_variables(campaign["subject"], me, pack["url"] if pack else None),
                         text, html_body, unsubscribe_link(address, owner))

@@ -209,7 +209,7 @@ def _send_queued(item, senders):
             "SELECT email, name, instagram, roles, unsubscribed_at FROM mail_contacts WHERE owner = ? AND email = ?",
             (owner, email),
         ).fetchone()
-        pack = conn.execute("SELECT url FROM mail_packs WHERE id = ? AND owner = ?", (campaign["pack_id"], owner)).fetchone() \
+        pack = conn.execute("SELECT name, url FROM mail_packs WHERE id = ? AND owner = ?", (campaign["pack_id"], owner)).fetchone() \
             if campaign and campaign["pack_id"] else None
     if not campaign or campaign["status"] != "sending":
         _set_queue_row(item["id"], "pending")  # campaign was stopped meanwhile; keep the person queued
@@ -243,7 +243,7 @@ def _send_queued(item, senders):
             sender.__enter__()
             senders[address] = sender
         pack_url = pack["url"] if pack else None
-        text, html_body = mailing._render(dict(campaign), dict(contact), pack_url)
+        text, html_body = mailing._render(dict(campaign), dict(contact), pack_url, pack["name"] if pack else None)
         extra = {"attachment": attachment} if attachment else {}
         sender.send(email, mailing.fill_variables(campaign["subject"], dict(contact), pack_url), text, html_body,
                     mailing.unsubscribe_link(email, owner), **extra)
