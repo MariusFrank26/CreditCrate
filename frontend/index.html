@@ -6401,21 +6401,21 @@ function drawVisualizer(g, st) {
   g.fillRect(0, 0, W, H);
   g.globalCompositeOperation = "source-over";
 
-  // Title and credit sit inside the scene, fitted to the object's width
+  // Title and credit sit above the frame, smaller, so the scene is what you look at
   const title = (st.title || "UNTITLED").toUpperCase();
   g.textAlign = "center";
   g.textBaseline = "middle";
-  let size = 54;
+  let size = 36;
   g.font = `700 ${size}px Orbitron, sans-serif`;
-  const maxW = R * 1.8;
+  const maxW = 700;
   const w = g.measureText(title).width;
-  if (w > maxW) size = Math.max(20, Math.floor(size * maxW / w));
+  if (w > maxW) size = Math.max(16, Math.floor(size * maxW / w));
   g.font = `700 ${size}px Orbitron, sans-serif`;
-  g.fillStyle = `rgba(${P.dot},0.95)`;
-  g.fillText(title, cx, cy - size * 0.1);
-  g.font = `500 34px ${VIZ_MONO}`;
+  g.fillStyle = `rgba(${P.dot},0.9)`;
+  g.fillText(title, cx, 380);
+  g.font = `500 22px ${VIZ_MONO}`;
   g.fillStyle = `rgb(${P.accent})`;
-  g.fillText(st.credit ? `PROD. ${st.credit}`.toUpperCase() : "", cx, cy + size * 0.6);
+  g.fillText(st.credit ? `PROD. ${st.credit}`.toUpperCase() : "", cx, 430);
   g.textBaseline = "alphabetic";
 
   // Loudness of the clip just above the bottom edge, stretched across the full width: played part brighter, the rest faint
