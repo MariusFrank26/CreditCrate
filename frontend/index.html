@@ -6401,7 +6401,7 @@ function drawVisualizer(g, st) {
   g.fillRect(0, 0, W, H);
   g.globalCompositeOperation = "source-over";
 
-  // Title and credit sit above the frame, smaller, so the scene is what you look at
+  // Title and credit sit just above the loudness strip at the bottom, smaller, so the scene is what you look at
   const title = (st.title || "UNTITLED").toUpperCase();
   g.textAlign = "center";
   g.textBaseline = "middle";
@@ -6412,10 +6412,10 @@ function drawVisualizer(g, st) {
   if (w > maxW) size = Math.max(16, Math.floor(size * maxW / w));
   g.font = `700 ${size}px Orbitron, sans-serif`;
   g.fillStyle = `rgba(${P.dot},0.9)`;
-  g.fillText(title, cx, 380);
+  g.fillText(title, cx, 1470);
   g.font = `500 22px ${VIZ_MONO}`;
   g.fillStyle = `rgb(${P.accent})`;
-  g.fillText(st.credit ? `PROD. ${st.credit}`.toUpperCase() : "", cx, 430);
+  g.fillText(st.credit ? `PROD. ${st.credit}`.toUpperCase() : "", cx, 1520);
   g.textBaseline = "alphabetic";
 
   // Loudness of the clip just above the bottom edge, stretched across the full width: played part brighter, the rest faint
